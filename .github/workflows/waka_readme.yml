@@ -20,7 +20,16 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Check metrics publishing regressions
-        run: node tests/test_waka_publish.cjs
+        run: |
+          node tests/test_waka_publish.cjs
+          python3 -m unittest discover -s tests -p 'test_wakatime_auth.py' -v
+
+      # WakaTime API keys are write-only. Keep this secret name for the
+      # upstream action, but store a personal OAuth token from /oauth in it.
+      - name: Check WakaTime read access
+        run: python3 scripts/check_wakatime_auth.py
+        env:
+          WAKATIME_API_KEY: ${{ secrets.WAKATIME_API_KEY }}
 
       - name: Update README with metrics
         id: metrics

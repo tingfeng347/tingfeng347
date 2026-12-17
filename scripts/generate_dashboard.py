@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Render tingfeng347's profile as an animated, frameless terminal.
 
-Layout, animated on load: a centred intro banner and tech-stack badges dock left
-to reveal a 3D contribution preview, followed by a short self-typing coding
+The ASCII cover handles the greeting. Badges dock above
+the terminal next to the 3D contribution preview, followed by a short self-typing coding
 session (ending on `neofetch`), then the neofetch output — a
 language bar, five headline numbers and an animated contribution snake — all
 driven by real GitHub data.
 
-Motion is choreographed on one timeline: headline, subtitles and commands share the
+Motion is choreographed on one timeline: the commands share the
 same per-character typing engine. Complete glyphs appear at each keystroke
 (lightly jittered, with a beat after every space) while the caret glides
 from cell to cell instead of snapping, handing over to the next prompt at the
@@ -36,7 +36,6 @@ import re
 import subprocess
 import sys
 import time
-import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -44,7 +43,7 @@ from pathlib import Path
 LOGIN = sys.argv[1] if len(sys.argv) > 1 else "tingfeng347"
 OUT = Path(__file__).resolve().parent.parent / "assets"
 
-W, H = 1160, 900
+W, H = 1160, 800
 X0 = 40
 ADV = 9.6  # monospace cell at 16px
 PLAYBACK_SPEED = 2.0  # double all typing and handover speeds together
@@ -54,11 +53,10 @@ WORD_BEAT = 0.04 / PLAYBACK_SPEED  # a breath after every space
 TYPE_LEAD = 0.16 / PLAYBACK_SPEED  # caret lead-in before the first keystroke
 TYPE_TAIL = 0.30 / PLAYBACK_SPEED  # beat between commands
 TYPE_HOLD = 0.08  # paint the last glyph before an embedded SVG's animation ends
-TYPE_START = 0.26 / PLAYBACK_SPEED  # first headline keystroke
+BADGE_START = 0.13
 BADGE_FADE = 0.14 / PLAYBACK_SPEED
 INTRO_SHIFT = 240
 INTRO_DOCK_DURATION = 0.65
-SUBTITLE_SIZE = 18
 SVG_NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NS)
 MONO = "ui-monospace,'SFMono-Regular','JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace"
@@ -66,25 +64,19 @@ MONO = "ui-monospace,'SFMono-Regular','JetBrains Mono',Menlo,Consolas,'DejaVu Sa
 THEMES = {
     "dark": dict(
         fg="#e6edf3", muted="#8b949e",
-        accent="#3fb950", accent2="#58a6ff", warn="#d29922", key="#39c5cf",
+        accent="#72caff", accent2="#58a6ff", warn="#d29922", key="#39c5cf",
         stat_colors=["#3fb950", "#58a6ff", "#a371f7", "#f0883e", "#d29922"],
         heat=["#21262d", "#0e4429", "#006d32", "#26a641", "#39d353"],
     ),
     "light": dict(
         fg="#1f2328", muted="#656d76",
-        accent="#1a7f37", accent2="#0969da", warn="#9a6700", key="#1b7c83",
+        accent="#204bef", accent2="#0969da", warn="#9a6700", key="#1b7c83",
         stat_colors=["#1a7f37", "#0969da", "#8250df", "#bc4c00", "#9a6700"],
         heat=["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
     ),
 }
 
 LANG_COLORS = ["#3b82f6", "#f97316", "#22c55e", "#eab308", "#a855f7", "#ec4899"]
-
-INTRO = [
-    ("Hi There 👋, I'm tingfeng347", 34, "i1"),
-    ("🎯 Focused · Full-Stack & AI Agent Developer", SUBTITLE_SIZE, "i2"),
-    ("Building Coding Agents · Open Source · Knowledge Graphs", SUBTITLE_SIZE, "i3"),
-]
 
 # tech-stack badges: (url_label, hex, logo, logoColor)
 BADGE_ROWS = [
@@ -300,7 +292,7 @@ def embed_snake(svg, begin):
     style.text = css
     root.set("class", "snake-art")
     root.set("x", str(X0))
-    root.set("y", "582")
+    root.set("y", "484")
     root.set("width", str(W - 2 * X0))
     root.set("height", "236")
     root.set("preserveAspectRatio", "xMidYMid meet")
@@ -335,31 +327,13 @@ def keystroke_times(text, start, rng):
     return lands
 
 
-def typing_track(text, advances, start, key, rng, steady=False, smooth=False, pace=1.0):
-    """Share a timeline between the reveal and caret.
-
-    Desktop lines land complete glyphs with word pauses; the mobile layout
-    can request a continuous sweep. Pace scales the shared landing times for
-    larger text, keeping the reveal, caret and next line in sync.
-    """
-    lands = ([start + k * TYPE_BASE for k in range(len(text))]
-             if steady else keystroke_times(text, start, rng))
-    lands = [start + (when - start) * pace for when in lands]
+def typing_track(text, advances, start, key, rng):
+    """Use the same keystrokes and word pauses for the reveal and caret."""
+    lands = keystroke_times(text, start, rng)
     dur = max(lands[-1] - start, TYPE_HOLD)
     span = TYPE_LEAD + dur
     clip_dur = dur + TYPE_HOLD
     width = sum(advances)
-    if smooth:
-        # A continuous sweep avoids whole-cell jumps in the large headline.
-        # Clip time starts at typing; caret time includes the prompt lead-in.
-        reveal = (f'0%{{transform:scaleX(0)}}'
-                  f'{dur / clip_dur * 100:.4f}%{{transform:scaleX(1)}}'
-                  f'100%{{transform:scaleX(1)}}')
-        glide = (f'0%{{transform:translateX(0)}}'
-                 f'{TYPE_LEAD / span * 100:.4f}%{{transform:translateX(0)}}'
-                 f'100%{{transform:translateX({width:.3f}px)}}')
-        return [f'@keyframes caret{key}{{{glide}}}',
-                f'@keyframes clip{key}{{{reveal}}}'], dur, lands[-1], lands
     glide = ['0%{transform:translateX(0)}',
              f'{TYPE_LEAD * 0.55 / span * 100:.4f}%{{transform:translateX(0)}}']
     reveal, edge = [], 0.0
@@ -396,7 +370,7 @@ def typing_session(c, start):
     rng = random.Random(20261018)  # identical timing across themes and renders
     t = start
     for i, cmd in enumerate(COMMANDS):
-        ly = 252 + i * 26
+        ly = 121 + i * 32
         n = len(cmd)
         width = n * ADV
         p = t - TYPE_LEAD  # prompt and caret appear here, typing starts at t
@@ -427,7 +401,7 @@ def typing_session(c, start):
         t = end + TYPE_TAIL
 
     typing_end = t - TYPE_TAIL
-    last_y = 252 + (len(COMMANDS) - 1) * 26
+    last_y = 121 + (len(COMMANDS) - 1) * 32
     caret_x = cmd_x + len(COMMANDS[-1]) * ADV + 2
     session.append(
         f'<rect class="blink" x="{caret_x:.1f}" y="{last_y - 13}" width="2" height="17" rx="1" '
@@ -534,7 +508,7 @@ def contribution_preview(theme, begin, filename=None):
     style.text += f"\n.contrib-art .stroke-bg {{ stroke: {surface}; }}"
     share_contribution_paints(chart)
     chart.set("class", "contrib-art")
-    for name, value in dict(x="660", y="0", width="480", height="318.75",
+    for name, value in dict(x="688", y="0", width="424", height="281.56",
                             preserveAspectRatio="xMidYMid meet").items():
         chart.set(name, value)
     animated_tags = {f"{{{SVG_NS}}}animate", f"{{{SVG_NS}}}animateTransform"}
@@ -555,78 +529,35 @@ def contribution_preview(theme, begin, filename=None):
             f'{ET.tostring(chart, encoding="unicode")}</g>')
 
 
-def intro_text(text, advances, x, y, cls):
-    """Pin every glyph to the same cells used by the clip and caret tracks."""
-    glyphs = []
-    for ch, advance in zip(text, advances):
-        glyphs.append(f'<tspan x="{x:.3f}" textLength="{advance:.3f}" '
-                      f'lengthAdjust="spacingAndGlyphs">{esc(ch)}</tspan>')
-        x += advance
-    return (f'<text class="{cls}" y="{y}" xml:space="preserve">'
-            f'{"".join(glyphs)}</text>')
+def closing_message(theme, begin, width, y):
+    """Keep the reveal, scramble and cursor on the contribution panel's clock."""
+    root = ET.parse(OUT / "typing-footer.svg").getroot()
+    start = f"{begin:.3f}s"
+    root.set("x", "0")
+    root.set("y", str(y))
+    root.set("width", str(width))
+    root.set("height", f"{width * 56 / 760:.2f}")
+    root.set("class", "closing")
+    root.set("style", f"--start:{start};animation-delay:{start}")
+    for node in root.iter(f"{{{SVG_NS}}}animate"):
+        node.set("begin", start)
+    # Match the selected README asset even when GitHub overrides the OS theme.
+    style = root.find(f".//{{{SVG_NS}}}style")
+    style.text = style.text.rstrip() + (f'\n.closing .final-message,.closing .cursor{{fill:{THEMES[theme]["fg"]}}}')
+    return ET.tostring(root, encoding="unicode")
 
 
 def render(theme, d, sha, today, badges):
     c = THEMES[theme]
-    mid = W / 2
-    defs = []
-
-    # 1) Reveal complete glyphs on every line, at a consistent visual pace.
-    intro, iy = [], 46
-    intro_rules = []
-    intro_rng = random.Random(20261018)
-    t = TYPE_START
-    for idx, (text, size, cls) in enumerate(INTRO):
-        advances = [size * (1.25 if unicodedata.east_asian_width(ch) in "WF" else .6)
-                    for ch in text]
-        width = sum(advances)
-        x = mid - width / 2
-        # Keep the target emoji as a fixed prefix; align the typed prose
-        # to individual cells just like the third intro line.
-        if cls == "i2":
-            prefix, text = text.split(" ", 1)
-            prefix_width = sum(advances[:len(prefix) + 1])
-            intro.append(f'<text class="subtitle-icon" x="{x:.3f}" y="{iy}" '
-                         f'textLength="{prefix_width:.3f}" lengthAdjust="spacingAndGlyphs" '
-                         f'xml:space="preserve" style="animation-delay:{t:.3f}s">'
-                         f'{esc(prefix)} </text>')
-            x += prefix_width
-            advances = advances[len(prefix) + 1:]
-            width = sum(advances)
-            line = intro_text(text, advances, x, iy, cls)
-        else:
-            line = intro_text(text, advances, x, iy, cls)
-        key = f'intro{idx}'
-        track_rules, dur, end, _ = typing_track(
-            text, advances, t, key, intro_rng, pace=size / SUBTITLE_SIZE)
-        intro_rules.extend(track_rules)
-        defs.append(f'<clipPath id="ic{idx}" clipPathUnits="userSpaceOnUse">'
-                    f'<rect class="cc intro-clip" x="{x:.3f}" y="{iy - size}" '
-                    f'width="{width:.3f}" height="{size * 1.5:.3f}" '
-                    f'style="transform-origin:{x:.3f}px {iy - size}px;'
-                    f'animation:clip{key} {dur + TYPE_HOLD:.3f}s linear {t:.3f}s forwards"/>'
-                    f'</clipPath>')
-        intro.append(f'<g clip-path="url(#ic{idx})">{line}</g>')
-        presence = 'sweep-presence' if idx < 2 else 'caret-presence'
-        presence_duration = dur if idx < 2 else dur + TYPE_TAIL
-        presence_start = t if idx < 2 else t - TYPE_LEAD
-        intro.append(f'<rect class="typing-caret" x="{x + 2:.3f}" y="{iy - size * .8:.3f}" '
-                     f'width="2" height="{size * 1.05:.3f}" rx="1" fill="{c["fg"]}" '
-                     f'style="animation:caret{key} {TYPE_LEAD + dur:.3f}s linear '
-                     f'{t - TYPE_LEAD:.3f}s forwards,{presence} {presence_duration:.3f}s '
-                     f'linear {presence_start:.3f}s forwards"/>')
-        # Continue straight into the subtitle when the final headline glyph lands.
-        t = end if idx == 0 else end + TYPE_TAIL
-        iy += 40 if size > 24 else 28
+    defs, intro_rules = [], []
 
     # 2) Complete badges follow one another without a row pause. A gliding
     # caret tracks each reveal, without slicing badge icons or labels.
     badge_svg = []
     badge_idx = 0
-    badge_start = t - TYPE_LEAD
+    badge_start = BADGE_START
     for r, row in enumerate(badges):
-        total = sum(w for _, _, w, _, _ in row) + 8 * (len(row) - 1)
-        x = (W - total) / 2
+        x = X0 + INTRO_SHIFT
         row_x = x
         row_start = badge_start + badge_idx * BADGE_FADE
         row_svg = []
@@ -640,7 +571,7 @@ def render(theme, d, sha, today, badges):
                 inner = (f'<rect width="{bw:.0f}" height="{bh:.0f}" rx="3" fill="#{color}"/>'
                          f'<text x="{bw / 2:.0f}" y="13.5" text-anchor="middle" font-size="11" '
                          f'font-family="{MONO}" fill="#fff">{esc(payload)}</text>')
-            row_svg.append(f'<g transform="translate({x:.1f},{146 + r * 26})">'
+            row_svg.append(f'<g transform="translate({x:.1f},{2 + r * 30})">'
                            f'<g class="badge" style="animation-delay:{delay:.3f}s">{inner}</g></g>')
             edge = x + bw - row_x + (8 if k < len(row) - 1 else 0)
             glide.append(f'{(k + 1) / len(row) * 100:.4f}%{{transform:translateX({edge:.3f}px)}}')
@@ -648,13 +579,13 @@ def render(theme, d, sha, today, badges):
         if row:
             duration = len(row) * BADGE_FADE
             intro_rules.append(f'@keyframes badge-caret{r}{{{"".join(glide)}}}')
-            row_svg.append(f'<rect class="typing-caret" x="{row_x:.3f}" y="{146 + r * 26}" '
+            row_svg.append(f'<rect class="typing-caret" x="{row_x:.3f}" y="{2 + r * 30}" '
                            f'width="2" height="20" rx="1" fill="{c["fg"]}" '
                            f'style="animation:badge-caret{r} {duration:.3f}s linear {row_start:.3f}s forwards,'
                            f'caret-presence {duration:.3f}s linear {row_start:.3f}s forwards"/>')
         badge_svg.append("".join(row_svg))
 
-    # Finish every badge before docking the unchanged intro on the left.
+    # Dock the complete stack on the left before the first prompt.
     # The chart enters the vacated space once the intro has started moving.
     dock_start = badge_start + badge_idx * BADGE_FADE + 0.12
     preview = contribution_preview(theme, dock_start + 0.22)
@@ -668,18 +599,18 @@ def render(theme, d, sha, today, badges):
     ranked = d["top_starred"] or [("—", {"stars": 0})]
     top = ranked[0]
     head = (
-        f'<text class="host" x="{X0}" y="392" style="animation-delay:{out:.2f}s">{LOGIN}@github</text>'
-        f'<text class="since" x="{X0 + 244}" y="392" style="animation-delay:{out + 0.05:.2f}s">since {d["since"]}</text>'
-        f'<text class="since" x="{W - X0}" y="392" text-anchor="end" '
+        f'<text class="host" x="{X0}" y="304" style="animation-delay:{out:.2f}s">{LOGIN}@github</text>'
+        f'<text class="since" x="{X0 + 244}" y="304" style="animation-delay:{out + 0.05:.2f}s">since {d["since"]}</text>'
+        f'<text class="since" x="{W - X0}" y="304" text-anchor="end" '
         f'style="animation-delay:{out + 0.05:.2f}s">top repo · {esc(top[0].split("/")[-1])} ★{top[1]["stars"]}</text>'
-        f'<line x1="{X0}" y1="406" x2="{W - X0}" y2="406" stroke="{c["key"]}" stroke-opacity=".35" '
+        f'<line x1="{X0}" y1="318" x2="{W - X0}" y2="318" stroke="{c["key"]}" stroke-opacity=".35" '
         f'style="opacity:0;animation:fade .4s ease-out {out:.2f}s forwards"/>'
     )
 
-    # 5) stacked language bar (single wipe) + packed legend
+    # 5) Align the language legend with the five numbers below it.
     langs = d["languages"]
     total_lang = sum(v for _, v in langs) or 1
-    bar_x, bar_y, bar_w, bar_h = X0, 440, W - 2 * X0, 12
+    bar_x, bar_y, bar_w, bar_h = X0, 346, W - 2 * X0, 12
     bar, cursor_x = [], bar_x
     for i, (name, count) in enumerate(langs):
         seg = max(3.0, count / total_lang * bar_w - 3)
@@ -687,10 +618,10 @@ def render(theme, d, sha, today, badges):
                    f'rx="3" fill="{LANG_COLORS[i % len(LANG_COLORS)]}"/>')
         cursor_x += seg + 3
     defs.append(wipe("bar", bar_x, bar_y, bar_w, bar_h, out + 0.16, 0.62))
-    legend, lx = [], bar_x
+    legend = []
     for i, (name, count) in enumerate(langs):
+        lx = bar_x + i * bar_w / max(len(langs), 1)
         col = LANG_COLORS[i % len(LANG_COLORS)]
-        text = f"{name} {count / total_lang * 100:.0f}%"
         delay = out + 0.35 + i * 0.09
         legend.append(
             f'<circle cx="{lx + 5:.1f}" cy="{bar_y + 44}" r="4.5" fill="{col}" '
@@ -699,7 +630,6 @@ def render(theme, d, sha, today, badges):
             f'style="animation-delay:{delay:.2f}s">{esc(name)} '
             f'<tspan fill="{c["muted"]}">{count / total_lang * 100:.0f}%</tspan></text>'
         )
-        lx += 15 + len(text) * 7.6 + 26
     langs_svg = f'<g clip-path="url(#bar)">{"".join(bar)}</g>' + "".join(legend)
 
     # 6) five headline numbers, each its own colour
@@ -714,66 +644,51 @@ def render(theme, d, sha, today, badges):
     for i, (value, label) in enumerate(stats):
         sx = X0 + i * (W - 2 * X0) / 5
         delay = out + 0.42 + i * 0.08
-        num.append(f'<text class="num" x="{sx}" y="540" fill="{c["stat_colors"][i % 5]}" '
+        num.append(f'<text class="num" x="{sx}" y="444" fill="{c["stat_colors"][i % 5]}" '
                    f'style="animation-delay:{delay:.2f}s">{esc(value)}</text>')
-        lab.append(f'<text class="nl" x="{sx}" y="564" style="animation-delay:{delay + 0.05:.2f}s">{esc(label)}</text>')
+        lab.append(f'<text class="nl" x="{sx}" y="468" style="animation-delay:{delay + 0.05:.2f}s">{esc(label)}</text>')
 
     # 7) Inline the existing snake animation; start it with the terminal output.
-    snake = embed_snake((OUT / f"snake-{theme}.svg").read_text(encoding="utf-8"), out + .5)
-    cap = (f'<text class="cap" x="{X0}" y="848" style="animation-delay:{out + 1.05:.2f}s">'
-           f'{d["contributions"]:,} contributions in the last year · {len(d["weeks"])} weeks · '
-           f'{d["active_days"]} active days</text>')
-    footer = (f'<text class="ft" x="{X0}" y="{H - 24}" style="animation-delay:{out + 1.1:.2f}s">'
-              f'{LOGIN}.github.io</text>'
-              f'<text class="ft" x="{W - X0}" y="{H - 24}" text-anchor="end" '
-              f'style="animation-delay:{out + 1.1:.2f}s">rendered {today:%Y-%m-%d} · {sha}</text>')
-
+    grid_start = out + .5
+    snake = embed_snake((OUT / f"snake-{theme}.svg").read_text(encoding="utf-8"), grid_start)
+    closing = closing_message(theme, grid_start, W, 714)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t">
 <title id="t">{LOGIN} — terminal dashboard</title>
 <style>
 text{{font-family:{MONO}}}
-.i1{{font-size:34px;font-weight:700;fill:{c["fg"]}}}
-.i2,.i3{{font-size:{SUBTITLE_SIZE}px}}
-.i2{{fill:{c["fg"]}}}
-.i3{{fill:{c["muted"]}}}
-.subtitle-icon{{font-size:{SUBTITLE_SIZE}px;fill:{c["fg"]};opacity:0;animation:fade .2s cubic-bezier(.22,1,.36,1) both}}
-.snake-panel{{opacity:0;animation:fade .45s ease-out both}}
+.snake-panel,.closing{{opacity:0;animation:fade .45s ease-out both}}
 .intro-layout{{transform:translateX(-{INTRO_SHIFT}px);animation:intro-dock {INTRO_DOCK_DURATION}s cubic-bezier(.22,1,.36,1) {dock_start:.3f}s both}}
+@keyframes intro-dock{{from{{transform:translateX(0)}}to{{transform:translateX(-{INTRO_SHIFT}px)}}}}
 .contrib-preview{{opacity:1;animation:contrib-enter .43s cubic-bezier(.22,1,.36,1) both}}
 .badge{{animation:badge-in {BADGE_FADE:.3f}s cubic-bezier(.22,1,.36,1) both}}
 .pr{{font-size:16px;fill:{c["muted"]};opacity:0;animation:fade .2s cubic-bezier(.22,1,.36,1) both}}
-.pr,.kc,.i1,.i2,.i3{{font-kerning:none;font-variant-ligatures:none}}
+.pr,.kc{{font-kerning:none;font-variant-ligatures:none}}
 .kc{{font-size:16px;fill:{c["fg"]}}}
 .cc{{transform:scaleX(0)}}
 .typing-caret{{opacity:0}}
 .blink{{opacity:0;animation:blink 1.1s steps(1,end) infinite}}
 .host{{font-size:20px;font-weight:700;fill:{c["accent"]};opacity:0;animation:rise .55s cubic-bezier(.16,1,.3,1) both}}
-.since{{font-size:13px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.lg{{font-size:13px;fill:{c["fg"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
+.since{{font-size:14px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
+.lg{{font-size:15px;fill:{c["fg"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
 .num{{font-size:30px;font-weight:700;letter-spacing:-.5px;opacity:0;animation:rise .6s cubic-bezier(.16,1,.3,1) both}}
-.nl{{font-size:12px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.cap{{font-size:13px;fill:{c["muted"]};opacity:0;animation:fade .55s cubic-bezier(.22,1,.36,1) both}}
-.ft{{font-size:13px;fill:{c["muted"]};opacity:0;animation:fade .55s cubic-bezier(.22,1,.36,1) both}}
+.nl{{font-size:14px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
 {"\n".join(caret_rules)}
 {"\n".join(intro_rules)}
 @keyframes badge-in{{from{{opacity:0}}to{{opacity:1}}}}
-@keyframes intro-dock{{from{{transform:translateX(0)}}to{{transform:translateX(-{INTRO_SHIFT}px)}}}}
 @keyframes contrib-enter{{from{{opacity:0;transform:translateX(18px)}}to{{opacity:1;transform:translateX(0)}}}}
 @keyframes fade{{to{{opacity:1}}}}
 @keyframes rise{{from{{opacity:0;transform:translateY(12px)}}to{{opacity:1;transform:translateY(0)}}}}
 @keyframes reveal{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
-@keyframes sweep-presence{{0%,99.999%{{opacity:1}}100%{{opacity:0}}}}
 @keyframes caret-presence{{0%{{opacity:0}}3%{{opacity:1}}99.5%{{opacity:1}}100%{{opacity:0}}}}
 @keyframes blink{{0%{{opacity:1}}50%{{opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}
-.pr,.blink,.host,.since,.lg,.num,.nl,.cap,.ft,.i1,.i2,.i3,.subtitle-icon,.badge,.snake-panel{{opacity:1}}
-.cc,.intro-clip{{transform:none!important}}.typing-caret{{display:none}}
+.pr,.blink,.host,.since,.lg,.num,.nl,.badge,.snake-panel,.closing{{opacity:1}}
+.cc{{transform:none!important}}.typing-caret{{display:none}}
 .snake-art .snk-s,.snake-art .snk-u{{display:none}}
 }}
 </style>
 <defs>{"".join(defs)}</defs>
 <g class="intro-layout">
-{"".join(intro)}
 {"".join(badge_svg)}
 </g>
 {preview}
@@ -783,8 +698,7 @@ text{{font-family:{MONO}}}
 {"".join(num)}
 {"".join(lab)}
 {snake}
-{cap}
-{footer}
+{closing}
 </svg>
 """
 
@@ -800,55 +714,18 @@ text{{font-family:{MONO}}}
 # rendered at 308 px. The 3D preview and the snake stay out of it: at 0.5x
 # their labels are illegible and they would push the numbers below the fold.
 
-MW, MH = 620, 970  # MH is the four-row badge baseline; extra rows shift it
+MW, MH = 620, 662  # MH is the four-row badge baseline; extra rows shift it
 MX0 = 28
-M_H1, M_ROLE, M_DIF, M_CMD = 44, 26, 22, 24
+M_CMD = 24
 M_HOST, M_META, M_LEGEND = 26, 19, 18
-M_NUM, M_LABEL, M_CAP, M_FT = 36, 19, 18, 17
+M_NUM, M_LABEL = 36, 19
 M_BADGE = 1.5  # badge vignettes grow so their 11 px labels survive the shrink
 M_BADGE_GAP = 14
 M_BADGE_STEP = 46
-M_BADGES_TOP = 254
+M_BADGES_TOP = 4
 M_BADGES_ROWS = 4  # rows the baseline layout was measured for
 
-MOBILE_INTRO = [
-    ("Hi There 👋", M_H1, "i1", 64),
-    ("I'm tingfeng347", M_H1, "i1", 116),
-    ("Full-Stack & AI Agent Developer", M_ROLE, "i2", 160),
-    ("Building Coding Agents", M_DIF, "i3", 194),
-    ("Open Source · Knowledge Graphs", M_DIF, "i3", 224),
-]
-
 MOBILE_COMMANDS = ["vim agent.py", "neofetch"]
-
-
-def mobile_intro(c):
-    """Type the portrait intro top to bottom, one line per beat."""
-    nodes, defs, rules = [], [], []
-    rng = random.Random(20261018)
-    t = 0.18
-    for idx, (text, size, cls, y) in enumerate(MOBILE_INTRO):
-        advances = [size * (1.25 if unicodedata.east_asian_width(ch) in "WF" else .6)
-                    for ch in text]
-        width = sum(advances)
-        key = f"mi{idx}"
-        track, dur, end, _ = typing_track(text, advances, t, key, rng,
-                                          steady=True, smooth=True)
-        rules.extend(track)
-        defs.append(
-            f'<clipPath id="mic{idx}" clipPathUnits="userSpaceOnUse">'
-            f'<rect class="mclip" x="{MX0}" y="{y - size}" width="{width:.3f}" '
-            f'height="{size * 1.4:.3f}" style="transform-origin:{MX0}px {y - size}px;'
-            f'animation:clip{key} {dur + TYPE_HOLD:.3f}s linear {t:.3f}s forwards"/></clipPath>')
-        nodes.append(f'<g clip-path="url(#mic{idx})">'
-                     f'{intro_text(text, advances, MX0, y, cls)}</g>')
-        nodes.append(
-            f'<rect class="typing-caret" x="{MX0 + 2}" y="{y - size * .8:.1f}" width="2" '
-            f'height="{size * 1.05:.1f}" rx="1" fill="{c["fg"]}" '
-            f'style="animation:caret{key} {TYPE_LEAD + dur:.3f}s linear {t - TYPE_LEAD:.3f}s forwards,'
-            f'sweep-presence {TYPE_LEAD + dur:.3f}s linear {t - TYPE_LEAD:.3f}s forwards"/>')
-        t = end + 0.05
-    return nodes, defs, rules, t
 
 
 def mobile_badges(badges, start):
@@ -873,6 +750,19 @@ def mobile_badges(badges, start):
     if row:
         wrapped.append((row, width))
 
+    # Avoid stranding a single small badge on the last line.
+    if len(wrapped) > 1 and len(wrapped[-1][0]) == 1:
+        previous, prev_width = wrapped[-2]
+        last, last_width = wrapped[-1]
+        while len(previous) > len(last) + 1:
+            add = previous[-1][1] + M_BADGE_GAP
+            if last_width + add > limit:
+                break
+            last.insert(0, previous.pop())
+            last_width += add
+            prev_width -= add
+        wrapped[-2:] = [(previous, prev_width), (last, last_width)]
+
     nodes, index = [], 0
     for r, (items, row_width) in enumerate(wrapped):
         x = (MW - row_width) / 2
@@ -892,7 +782,7 @@ def mobile_badges(badges, start):
     return nodes, start + index * 0.035, len(wrapped)
 
 
-def mobile_session(c, start, top=474):
+def mobile_session(c, start, top=224):
     """A two-command session sized so the prompt and command share one line."""
     prompt = f"{LOGIN}@github ~ ❯ "
     adv = M_CMD * .6
@@ -940,15 +830,12 @@ def mobile_session(c, start, top=474):
 
 def render_mobile(theme, d, sha, today, badges):
     c = THEMES[theme]
-    intro, defs_intro, intro_rules, t = mobile_intro(c)
-    badge_svg, t, rows = mobile_badges(badges, t + 0.08)
+    badge_svg, t, rows = mobile_badges(badges, BADGE_START)
     shift = (rows - M_BADGES_ROWS) * M_BADGE_STEP
-    command_clips, session, caret_rules, out = mobile_session(c, t + 0.12, 474 + shift)
-    defs = defs_intro + command_clips
-    rules = intro_rules + caret_rules
-    y_host, y_rule, y_top = 554 + shift, 570 + shift, 594 + shift
-    y_bar, y_legend = 622 + shift, 656 + shift
-    y_stat, y_cap = 740 + shift, 890 + shift
+    defs, session, rules, out = mobile_session(c, t + 0.12, 224 + shift)
+    y_host, y_rule, y_top = 304 + shift, 320 + shift, 344 + shift
+    y_bar, y_legend = 372 + shift, 406 + shift
+    y_stat = 490 + shift
     height = MH + shift
 
     ranked = d["top_starred"] or [("—", {"stars": 0})]
@@ -977,8 +864,8 @@ def render_mobile(theme, d, sha, today, badges):
 
     legend, lx, ly = [], bar_x, y_legend
     for i, (name, count) in enumerate(langs):
-        col = LANG_COLORS[i % len(LANG_COLORS)]
         text = f"{name} {count / total_lang * 100:.0f}%"
+        col = LANG_COLORS[i % len(LANG_COLORS)]
         item = 17 + len(text) * M_LEGEND * .6 + 26
         if lx + item > MW - MX0 and lx > bar_x:
             lx, ly = bar_x, ly + 24
@@ -1008,26 +895,13 @@ def render_mobile(theme, d, sha, today, badges):
         lab.append(f'<text class="nl" x="{sx}" y="{sy + 22}" '
                    f'style="animation-delay:{delay + 0.05:.2f}s">{esc(label)}</text>')
 
-    cap = (
-        f'<text class="cap" x="{MX0}" y="{y_cap}" style="animation-delay:{out + 1.00:.2f}s">'
-        f'{len(d["weeks"])} weeks · {d["active_days"]} active days</text>'
-    )
-    # One footer line: two 17 px texts pinned to the extremes collide on a
-    # 308 px render, and the build hash is not worth a second line there.
-    footer = (
-        f'<text class="ft" x="{MX0}" y="{height - 38}" style="animation-delay:{out + 1.06:.2f}s">'
-        f'{LOGIN}.github.io · {today:%Y-%m-%d}</text>'
-    )
-
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {MW} {height}" width="{MW}" height="{height}" role="img" aria-labelledby="t">
 <title id="t">{LOGIN} — terminal dashboard (phone)</title>
 <style>
 text{{font-family:{MONO}}}
-.i1{{font-size:{M_H1}px;font-weight:700;fill:{c["fg"]}}}
-.i2{{font-size:{M_ROLE}px;fill:{c["fg"]}}}
-.i3{{font-size:{M_DIF}px;fill:{c["muted"]}}}
+.closing{{opacity:0;animation:fade .45s ease-out both}}
 .pr{{font-size:{M_CMD}px;fill:{c["muted"]};opacity:0;animation:fade .2s cubic-bezier(.22,1,.36,1) both}}
-.pr,.kc,.i1,.i2,.i3{{font-kerning:none;font-variant-ligatures:none}}
+.pr,.kc{{font-kerning:none;font-variant-ligatures:none}}
 .kc{{font-size:{M_CMD}px;fill:{c["fg"]}}}
 .cc{{transform:scaleX(0)}}
 .typing-caret{{opacity:0}}
@@ -1040,22 +914,18 @@ text{{font-family:{MONO}}}
 .lg{{font-size:{M_LEGEND}px;fill:{c["fg"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
 .num{{font-size:{M_NUM}px;font-weight:700;letter-spacing:-.5px;opacity:0;animation:rise .6s cubic-bezier(.16,1,.3,1) both}}
 .nl{{font-size:{M_LABEL}px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.cap{{font-size:{M_CAP}px;fill:{c["muted"]};opacity:0;animation:fade .55s cubic-bezier(.22,1,.36,1) both}}
-.ft{{font-size:{M_FT}px;fill:{c["muted"]};opacity:0;animation:fade .55s cubic-bezier(.22,1,.36,1) both}}
 {"\n".join(rules)}
 @keyframes badge-in{{from{{opacity:0}}to{{opacity:1}}}}
 @keyframes fade{{to{{opacity:1}}}}
 @keyframes rise{{from{{opacity:0;transform:translateY(12px)}}to{{opacity:1;transform:translateY(0)}}}}
 @keyframes reveal{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
-@keyframes sweep-presence{{0%,99.999%{{opacity:1}}100%{{opacity:0}}}}
 @keyframes caret-presence{{0%{{opacity:0}}3%{{opacity:1}}99.5%{{opacity:1}}100%{{opacity:0}}}}
 @keyframes blink{{0%{{opacity:1}}50%{{opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}
-.pr,.blink,.host,.since,.lg,.num,.nl,.cap,.ft,.i1,.i2,.i3,.badge,.mdot,.mrule{{opacity:1}}
-.cc,.mclip{{transform:none!important}}.typing-caret{{display:none}}}}
+.pr,.blink,.host,.since,.lg,.num,.nl,.badge,.mdot,.mrule,.closing{{opacity:1}}
+.cc{{transform:none!important}}.typing-caret{{display:none}}}}
 </style>
 <defs>{"".join(defs)}</defs>
-{"".join(intro)}
 {"".join(badge_svg)}
 {session}
 {head}
@@ -1063,8 +933,7 @@ text{{font-family:{MONO}}}
 {"".join(legend)}
 {"".join(num)}
 {"".join(lab)}
-{cap}
-{footer}
+{closing_message(theme, delay + .05, MW, height - 52)}
 </svg>
 """
 

@@ -1,8 +1,8 @@
 <svg
   xmlns="http://www.w3.org/2000/svg"
   width="760"
-  height="84"
-  viewBox="0 0 760 84"
+  height="56"
+  viewBox="0 14 760 56"
   role="img"
   aria-labelledby="title description"
 >
@@ -20,11 +20,6 @@
         letter-spacing: 0;
       }
 
-      .panel {
-        fill: #ffffff;
-        stroke: #d0d7de;
-      }
-
       .final-message,
       .cursor {
         fill: #102a43;
@@ -39,12 +34,12 @@
 
       .scramble-frame {
         opacity: 0;
-        animation: scramble-swap 0.44s steps(1, end) infinite;
+        animation: scramble-swap 0.44s steps(1, end) var(--start, 0s) infinite;
       }
 
-      .frame-b { animation-delay: -0.11s; }
-      .frame-c { animation-delay: -0.22s; }
-      .frame-d { animation-delay: -0.33s; }
+      .frame-b { animation-delay: calc(var(--start, 0s) - 0.11s); }
+      .frame-c { animation-delay: calc(var(--start, 0s) - 0.22s); }
+      .frame-d { animation-delay: calc(var(--start, 0s) - 0.33s); }
 
       .reduced-copy {
         display: none;
@@ -56,11 +51,6 @@
       }
 
       @media (prefers-color-scheme: dark) {
-        .panel {
-          fill: #161b22;
-          stroke: #30363d;
-        }
-
         .final-message,
         .cursor {
           fill: #e6edf3;
@@ -117,8 +107,6 @@
       </rect>
     </clipPath>
   </defs>
-
-  <rect class="panel" x="0.5" y="0.5" width="759" height="83" rx="18" />
 
   <g class="animated-copy">
     <g clip-path="url(#scramble-tail)">

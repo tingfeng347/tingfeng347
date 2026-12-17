@@ -1,4 +1,4 @@
-"""Keep the centered opening and sequence the 3D preview after every badge."""
+"""Keep the sliding opening and sequence the 3D preview after every badge."""
 
 import datetime as dt
 import re
@@ -56,7 +56,9 @@ class IntroDockTests(unittest.TestCase):
         css = root.find('s:style', ns).text
         dock = float(re.search(r'animation:intro-dock [^;]+? ([\d.]+)s both', css)[1])
         intro = root.find('s:g[@class="intro-layout"]', ns)
-        self.assertIsNotNone(intro.find('.//s:text[@class="i1"]', ns))
+        self.assertIsNone(intro.find('.//s:text[@class="i1"]', ns))
+        first = intro.find('s:g', ns)
+        self.assertLessEqual(float(first.get("transform").split(",")[1][:-1]), 4)
         badge_nodes = intro.findall('.//s:g[@class="badge"]', ns)
         self.assertEqual(len(badge_nodes), 9)
         last_badge = max(float(re.search(r'([\d.]+)s', b.get('style'))[1]) for b in badge_nodes)

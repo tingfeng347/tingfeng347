@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/waka_readme.yml'), 'utf8');
+const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/waka_readme.yml'), 'utf8').replace(/\r\n/g, '\n');
 const source = workflow.split('          script: |\n')[1].split('\n').map(line => line.slice(12)).join('\n');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const execute = new AsyncFunction('process', 'github', 'context', 'core', source);

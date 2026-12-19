@@ -1,0 +1,64 @@
+name: Open Source Project Stars
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: project-stars
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      # Epoch-day arithmetic keeps the three-day interval across month boundaries.
+      - name: Check three-day cadence
+        id: cadence
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || (( $(date -u +%s) / 86400 % 3 == 0 )); then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.cadence.outputs.due == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/setup-python@v5
+        if: steps.cadence.outputs.due == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Refresh and publish star counts
+        if: steps.cadence.outputs.due == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            # This is a fresh CI checkout. Recompute against the newest commit
+            # on each attempt, so concurrent README and dashboard changes survive.
+            git fetch --no-tags origin "$TARGET_BRANCH"
+            git reset --hard FETCH_HEAD
+            python scripts/generate_projects.py --refresh
+            git add -- README.md 'assets/project-*.svg'
+            if git diff --cached --quiet; then
+              echo "Star counts are already current"
+              exit 0
+            fi
+            git commit -m "chore(profile): refresh project stars"
+            if git push origin "HEAD:refs/heads/$TARGET_BRANCH"; then
+              exit 0
+            fi
+          done
+          echo "Could not publish refreshed star counts after three attempts" >&2
+          exit 1

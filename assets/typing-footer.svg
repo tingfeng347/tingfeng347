@@ -34,7 +34,7 @@
 
       .scramble-frame {
         opacity: 0;
-        animation: scramble-swap 0.44s steps(1, end) var(--start, 0s) infinite;
+        animation: scramble-swap 0.44s steps(1, end) var(--start, 0s) 7;
       }
 
       .frame-b { animation-delay: calc(var(--start, 0s) - 0.11s); }
@@ -80,10 +80,11 @@
       <rect x="66" y="0" width="0" height="84">
         <animate
           attributeName="width"
-          values="0;0;628;628;0"
-          keyTimes="0;0.08;0.39;0.985;1"
-          dur="7s"
-          repeatCount="indefinite"
+          values="0;0;628"
+          keyTimes="0;0.2;1"
+          dur="2.8s"
+          repeatCount="1"
+          fill="freeze"
         />
       </rect>
     </clipPath>
@@ -92,17 +93,19 @@
       <rect x="66" y="0" width="628" height="84">
         <animate
           attributeName="x"
-          values="66;66;694;694;66"
-          keyTimes="0;0.08;0.39;0.985;1"
-          dur="7s"
-          repeatCount="indefinite"
+          values="66;66;694"
+          keyTimes="0;0.2;1"
+          dur="2.8s"
+          repeatCount="1"
+          fill="freeze"
         />
         <animate
           attributeName="width"
-          values="628;628;0;0;628"
-          keyTimes="0;0.08;0.39;0.985;1"
-          dur="7s"
-          repeatCount="indefinite"
+          values="628;628;0"
+          keyTimes="0;0.2;1"
+          dur="2.8s"
+          repeatCount="1"
+          fill="freeze"
         />
       </rect>
     </clipPath>
@@ -136,16 +139,19 @@
     <rect class="cursor" x="66" y="24" width="3" height="34" rx="1.5">
       <animate
         attributeName="x"
-        values="66;66;694;694;66"
-        keyTimes="0;0.08;0.39;0.985;1"
-        dur="7s"
-        repeatCount="indefinite"
+        values="66;66;694"
+        keyTimes="0;0.2;1"
+        dur="2.8s"
+        repeatCount="1"
+        fill="freeze"
       />
       <animate
         attributeName="opacity"
-        values="1;0;1"
-        dur="0.82s"
-        repeatCount="indefinite"
+        values="1;1;0"
+        keyTimes="0;0.92;1"
+        dur="2.8s"
+        repeatCount="1"
+        fill="freeze"
       />
     </rect>
   </g>

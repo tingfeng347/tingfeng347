@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render tingfeng347's profile as an animated, frameless terminal.
 
-The ASCII cover handles the greeting. Badges dock above
-the terminal next to the 3D contribution preview, followed by a short self-typing coding
+The ASCII cover handles the greeting. Badges appear in their final position
+above the terminal as the 3D contribution preview fades in, followed by a short self-typing coding
 session (ending on `neofetch`), then the neofetch output — a
 language bar, five headline numbers and an animated contribution snake — all
 driven by real GitHub data.
@@ -53,10 +53,10 @@ WORD_BEAT = 0.04 / PLAYBACK_SPEED  # a breath after every space
 TYPE_LEAD = 0.16 / PLAYBACK_SPEED  # caret lead-in before the first keystroke
 TYPE_TAIL = 0.30 / PLAYBACK_SPEED  # beat between commands
 TYPE_HOLD = 0.08  # paint the last glyph before an embedded SVG's animation ends
-BADGE_START = 0.13
-BADGE_FADE = 0.14 / PLAYBACK_SPEED
-INTRO_SHIFT = 240
-INTRO_DOCK_DURATION = 0.65
+BADGE_START = 0.38
+BADGE_STAGGER = 0.055
+BADGE_FADE = 0.22
+CONTRIB_START = BADGE_START + 0.18
 SVG_NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NS)
 MONO = "ui-monospace,'SFMono-Regular','JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace"
@@ -547,23 +547,22 @@ def closing_message(theme, begin, width, y):
     return ET.tostring(root, encoding="unicode")
 
 
+def badge_reveal_end(start, count):
+    return start + (count - 1) * BADGE_STAGGER + BADGE_FADE if count else start
+
+
 def render(theme, d, sha, today, badges):
     c = THEMES[theme]
-    defs, intro_rules = [], []
+    defs = []
 
-    # 2) Complete badges follow one another without a row pause. A gliding
-    # caret tracks each reveal, without slicing badge icons or labels.
+    # Reveal every complete badge at its resting left-aligned position. The
+    # 3D preview opens beside the stack while the remaining badges arrive.
     badge_svg = []
     badge_idx = 0
-    badge_start = BADGE_START
     for r, row in enumerate(badges):
-        x = X0 + INTRO_SHIFT
-        row_x = x
-        row_start = badge_start + badge_idx * BADGE_FADE
-        row_svg = []
-        glide = ['0%{transform:translateX(0)}']
-        for k, (kind, payload, bw, bh, color) in enumerate(row):
-            delay = badge_start + badge_idx * BADGE_FADE
+        x = X0
+        for kind, payload, bw, bh, color in row:
+            delay = BADGE_START + badge_idx * BADGE_STAGGER
             badge_idx += 1
             if kind == "img":
                 inner = f'<image href="{payload}" width="{bw:.0f}" height="{bh:.0f}"/>'
@@ -571,27 +570,13 @@ def render(theme, d, sha, today, badges):
                 inner = (f'<rect width="{bw:.0f}" height="{bh:.0f}" rx="3" fill="#{color}"/>'
                          f'<text x="{bw / 2:.0f}" y="13.5" text-anchor="middle" font-size="11" '
                          f'font-family="{MONO}" fill="#fff">{esc(payload)}</text>')
-            row_svg.append(f'<g transform="translate({x:.1f},{2 + r * 30})">'
-                           f'<g class="badge" style="animation-delay:{delay:.3f}s">{inner}</g></g>')
-            edge = x + bw - row_x + (8 if k < len(row) - 1 else 0)
-            glide.append(f'{(k + 1) / len(row) * 100:.4f}%{{transform:translateX({edge:.3f}px)}}')
+            badge_svg.append(f'<g transform="translate({x:.1f},{2 + r * 30})">'
+                             f'<g class="badge" style="animation-delay:{delay:.3f}s">{inner}</g></g>')
             x += bw + 8
-        if row:
-            duration = len(row) * BADGE_FADE
-            intro_rules.append(f'@keyframes badge-caret{r}{{{"".join(glide)}}}')
-            row_svg.append(f'<rect class="typing-caret" x="{row_x:.3f}" y="{2 + r * 30}" '
-                           f'width="2" height="20" rx="1" fill="{c["fg"]}" '
-                           f'style="animation:badge-caret{r} {duration:.3f}s linear {row_start:.3f}s forwards,'
-                           f'caret-presence {duration:.3f}s linear {row_start:.3f}s forwards"/>')
-        badge_svg.append("".join(row_svg))
+    preview = contribution_preview(theme, CONTRIB_START)
 
-    # Dock the complete stack on the left before the first prompt.
-    # The chart enters the vacated space once the intro has started moving.
-    dock_start = badge_start + badge_idx * BADGE_FADE + 0.12
-    preview = contribution_preview(theme, dock_start + 0.22)
-
-    # 3) Resume terminal typing after the single layout transition settles.
-    command_start = dock_start + INTRO_DOCK_DURATION + TYPE_LEAD
+    # The first prompt enters once the last badge has finished its short fade.
+    command_start = badge_reveal_end(BADGE_START, badge_idx) + 0.10 + TYPE_LEAD
     command_clips, session, caret_rules, out = typing_session(c, command_start)
     defs.extend(command_clips)
 
@@ -657,8 +642,6 @@ def render(theme, d, sha, today, badges):
 <style>
 text{{font-family:{MONO}}}
 .snake-panel,.closing{{opacity:0;animation:fade .45s ease-out both}}
-.intro-layout{{transform:translateX(-{INTRO_SHIFT}px);animation:intro-dock {INTRO_DOCK_DURATION}s cubic-bezier(.22,1,.36,1) {dock_start:.3f}s both}}
-@keyframes intro-dock{{from{{transform:translateX(0)}}to{{transform:translateX(-{INTRO_SHIFT}px)}}}}
 .contrib-preview{{opacity:1;animation:contrib-enter .43s cubic-bezier(.22,1,.36,1) both}}
 .badge{{animation:badge-in {BADGE_FADE:.3f}s cubic-bezier(.22,1,.36,1) both}}
 .pr{{font-size:16px;fill:{c["muted"]};opacity:0;animation:fade .2s cubic-bezier(.22,1,.36,1) both}}
@@ -673,9 +656,8 @@ text{{font-family:{MONO}}}
 .num{{font-size:30px;font-weight:700;letter-spacing:-.5px;opacity:0;animation:rise .6s cubic-bezier(.16,1,.3,1) both}}
 .nl{{font-size:14px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
 {"\n".join(caret_rules)}
-{"\n".join(intro_rules)}
-@keyframes badge-in{{from{{opacity:0}}to{{opacity:1}}}}
-@keyframes contrib-enter{{from{{opacity:0;transform:translateX(18px)}}to{{opacity:1;transform:translateX(0)}}}}
+@keyframes badge-in{{from{{opacity:0;transform:translateY(5px)}}to{{opacity:1;transform:translateY(0)}}}}
+@keyframes contrib-enter{{from{{opacity:0;transform:translateY(8px)}}to{{opacity:1;transform:translateY(0)}}}}
 @keyframes fade{{to{{opacity:1}}}}
 @keyframes rise{{from{{opacity:0;transform:translateY(12px)}}to{{opacity:1;transform:translateY(0)}}}}
 @keyframes reveal{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
@@ -767,7 +749,7 @@ def mobile_badges(badges, start):
     for r, (items, row_width) in enumerate(wrapped):
         x = (MW - row_width) / 2
         for (kind, payload, bw, bh, color), w in items:
-            delay = start + index * 0.035
+            delay = start + index * BADGE_STAGGER
             index += 1
             h = bh * M_BADGE
             if kind == "img":
@@ -779,7 +761,7 @@ def mobile_badges(badges, start):
             nodes.append(f'<g transform="translate({x:.1f},{M_BADGES_TOP + r * M_BADGE_STEP})">'
                          f'<g class="badge" style="animation-delay:{delay:.3f}s">{inner}</g></g>')
             x += w + M_BADGE_GAP
-    return nodes, start + index * 0.035, len(wrapped)
+    return nodes, badge_reveal_end(start, index), len(wrapped)
 
 
 def mobile_session(c, start, top=224):
@@ -832,7 +814,7 @@ def render_mobile(theme, d, sha, today, badges):
     c = THEMES[theme]
     badge_svg, t, rows = mobile_badges(badges, BADGE_START)
     shift = (rows - M_BADGES_ROWS) * M_BADGE_STEP
-    defs, session, rules, out = mobile_session(c, t + 0.12, 224 + shift)
+    defs, session, rules, out = mobile_session(c, t + 0.10 + TYPE_LEAD, 224 + shift)
     y_host, y_rule, y_top = 304 + shift, 320 + shift, 344 + shift
     y_bar, y_legend = 372 + shift, 406 + shift
     y_stat = 490 + shift
@@ -915,7 +897,7 @@ text{{font-family:{MONO}}}
 .num{{font-size:{M_NUM}px;font-weight:700;letter-spacing:-.5px;opacity:0;animation:rise .6s cubic-bezier(.16,1,.3,1) both}}
 .nl{{font-size:{M_LABEL}px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
 {"\n".join(rules)}
-@keyframes badge-in{{from{{opacity:0}}to{{opacity:1}}}}
+@keyframes badge-in{{from{{opacity:0;transform:translateY(5px)}}to{{opacity:1;transform:translateY(0)}}}}
 @keyframes fade{{to{{opacity:1}}}}
 @keyframes rise{{from{{opacity:0;transform:translateY(12px)}}to{{opacity:1;transform:translateY(0)}}}}
 @keyframes reveal{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}

@@ -68,66 +68,6 @@ def knot_frame(index):
     return ["".join(result[j:j+COLS]) for j in range(0, len(result), COLS)]
 
 
-def planet(rings=False):
-    """Shade a tilted gas giant; the back half of the ring passes behind it."""
-    rows = []
-    for j in range(ROWS):
-        row = []
-        for i in range(COLS):
-            x, y = (i-49.5)/26, (j-24.5)/13
-            u, v = x*.92-y*.392, x*.392+y*.92
-            radius = sqrt(u*u+(v/.24)**2)
-            z2 = 1 - x*x - y*y
-            char = " "
-            if z2 >= 0 and not rings:
-                z = sqrt(z2)
-                light = max(0, -.6*x-.54*y+.52*z)
-                bands = .12*sin(v*27 + z*3) + .06*cos(v*54-u*2)
-                shade = .14+.72*light + bands + .25*(1-z)**4
-                char = ".:;+x%#@$$"[max(0, min(9, int(shade*10)))]
-            if z2 < 0 or v > 0:
-                if 1.13 < radius < 1.8:
-                    char = " .+x=+##@#x+=  +*."[int((radius-1.13)*26)] if rings else " "
-            row.append(char)
-        rows.append("".join(row))
-    return rows
-
-
-def crane_frame(index):
-    """Rasterize folded triangular paper facets, far wing first."""
-    phase = tau*index/16
-    lift = sin(phase)
-    rows = [[" "]*COLS for _ in range(ROWS)]
-
-    def fold(a, b, c, char):
-        def side(p, q, x, y):
-            return (x-p[0])*(q[1]-p[1]) - (y-p[1])*(q[0]-p[0])
-        for j, row in enumerate(rows):
-            y = j*2 - lift*2
-            for x in range(COLS):
-                edges = side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)
-                if min(edges) >= 0 or max(edges) <= 0:
-                    row[x] = char
-
-    # Beak faces right. The two tips trace separate ellipses in projection.
-    shoulder, hip = (60, 52), (34, 55)
-    far = (43 + 9*cos(phase), 23 - 17*lift)
-    near = (16 + 7*cos(phase), 47 - 33*lift)
-    fold(hip, far, shoulder, "+")
-    fold((48, 47), far, shoulder, "%")
-    fold((6, 37), (49, 64), (50, 55), "x")
-    fold((6, 37), (39, 59), (33, 55), "#")
-    fold(hip, (50, 65), (69, 49), "$")
-    fold(hip, (50, 45), (69, 49), "%")
-    fold((55, 60), (78, 24), (69, 49), "@")
-    fold((65, 52), (78, 24), (82, 27), "+")
-    fold((78, 24), (94, 38), (76, 32), "#")
-    fold((38, 57), near, (60, 54), "@")
-    fold((38, 57), near, (46, 56), "x")
-    fold((46, 56), near, (51, 56), "+")
-    return ["".join(row) for row in rows]
-
-
 def glyph_rows(lines):
     spans = []
     for row, line in enumerate(lines):
@@ -149,155 +89,205 @@ def strip(draw, count, period):
             + "\n".join(frames) + '</g></svg>')
 
 
-def field(sample, motion=""):
-    """Sample a shape on a square coordinate plane, with two columns per row."""
-    lines = ["".join(sample(x-49.5, y*2-49) for x in range(COLS)) for y in range(ROWS)]
-    return f'<text class="{motion}">{glyph_rows(lines)}</text>'
+def blackhole_frame(index):
+    """Project a warped accretion disc and its lensed image around the event horizon."""
+    phase = tau * index / 20
+    angle = -.22 + .045*sin(phase)
+    ca, sa = cos(angle), sin(angle)
+    ramp = " .:;+*x%#@$"
+
+    def shade(x, y):
+        # A shallow viewing angle compresses the physical disc; lensing bends
+        # the apparent far-side image around the circular dark silhouette.
+        u, v = ca*x + sa*y, -sa*x + ca*y
+        radius = sqrt(u*u + v*v)
+        azimuth = atan2(v, u)
+        disc_radius = sqrt(u*u + ((v-1)/.28)**2)
+        luminance = 0.0
+        if radius >= 21.4:
+            if v < 0:
+                lens_radius = sqrt((u/.98)**2 + ((v+1)/1.12)**2)
+                if 22 < lens_radius < 34:
+                    rings = .68+.26*cos((lens_radius-22)*1.65 + .16*sin(azimuth*4-phase))
+                    taper = max(0, 1-(lens_radius-22)/12)**.7
+                    texture = .79+.16*sin(azimuth*9 + lens_radius*.52-phase)
+                    luminance = max(luminance, rings*taper*texture)
+            # The innermost photon ring provides a sharp, asymmetric edge.
+            photon = exp(-((radius-23.1)/1.75)**2)
+            luminance = max(luminance, photon*(.86-.20*cos(azimuth+.45)))
+        # Front of disc crosses the black silhouette, its far half is occluded.
+        if 22 < disc_radius < 47 and (v >= 1 or radius > 23.2):
+            drift = .28*sin(3*atan2((v-1)/.25, u)-phase)
+            bands = .75 + .24*cos((disc_radius-22)*1.31 + drift)
+            taper = max(0, 1-(disc_radius-22)/25)**.82
+            texture = .88+.12*cos(11*atan2((v-1)/.25, u)+disc_radius*.40-phase)
+            disc = bands*taper*texture*(1.1-.19*u/47)+.06
+            if v >= 1:
+                disc *= 1.23
+            luminance = max(luminance, disc)
+        return ramp[min(len(ramp)-1, int(max(0, luminance)*len(ramp)))]
+
+    return ["".join(shade(i-49.5, 2*j-49) for i in range(COLS)) for j in range(ROWS)]
 
 
-def jellyfish():
-    def bell(x, y):
-        dy = y+11
-        r = (x/30)**2 + (dy/28)**2
-        if abs(x) > 30 or r > 1 or dy > 3+2*sin(.54*x):
+def blackhole():
+    return strip(blackhole_frame, 20, 2.8)
+
+
+def helix_frame(index):
+    """Render a turning DNA double helix with three-dimensional depth shading."""
+    phase = tau*index/40  # The two identical strands exchange places after half a turn.
+    tilt = -.24 + .065*sin(2*phase)
+    ca, sa = cos(tilt), sin(tilt)
+    half_length, coil_radius = 36.0, 19.2
+    depth = [-100.0]*(COLS*ROWS)
+    cells = [' ']*len(depth)
+    ramp = '.:;=+*x%#@$'
+
+    def position(y, angle, radial=1.0):
+        x = radial*coil_radius*cos(angle)
+        z = radial*coil_radius*sin(angle)
+        return ca*x-sa*y, sa*x+ca*y, z
+
+    def bead(x, y, z, r, brightness=0.0):
+        # Rasterize each projected sphere in the square coordinate domain.
+        # A per-glyph z-buffer naturally hides the far rail and the rungs.
+        cx, cy = x+COLS/2, (y+ROWS)/2
+        for j in range(max(0,int(cy-r/2)), min(ROWS,int(cy+r/2)+2)):
+            ny = 2*(j+.5-cy)
+            d = r*r-ny*ny
+            if d <= 0:
+                continue
+            for i in range(max(0,int(cx-r)), min(COLS,int(cx+r)+2)):
+                nx = i+.5-cx
+                zz = d-nx*nx
+                if zz <= 0:
+                    continue
+                nz = sqrt(zz)
+                k = j*COLS+i
+                if z+nz <= depth[k]:
+                    continue
+                depth[k] = z+nz
+                light = max(0, (-.43*nx-.58*ny+.69*nz)/r)
+                rim = (1-nz/r)**2
+                shade = .28+.59*light+.15*rim+.12*(z/coil_radius)+brightness
+                cells[k] = ramp[max(1,min(10,int(10.8*shade)))]
+
+    # The paired bases are thinner than the outside strands, and their small
+    # collar in the middle makes the crossbars read as linked molecular pairs.
+    for n in range(13):
+        y = -half_length + 2*half_length*n/12
+        a = phase + tau*1.6*(n/12-.5)
+        for k in range(45):
+            u = -1+2*k/44
+            brightness = -.11 + (.10 if abs(u) < .15 else 0)
+            r = 1.5 + .48*exp(-((abs(u)-.14)/.09)**2)
+            bead(*position(y,a,u), r, brightness)
+
+    # Two counterposed rails, each shaded as a genuinely rounded surface.
+    for strand in (0, tau/2):
+        for step in range(310):
+            u = step/309
+            y = -half_length + 2*half_length*u
+            a = phase + strand + tau*1.6*(u-.5)
+            r = 3.65 + .18*cos(tau*12*u)
+            bead(*position(y,a), r, .055)
+    return [''.join(cells[j:j+COLS]) for j in range(0, len(cells), COLS)]
+
+
+def cube_frame(index):
+    """Ray-cast a rotating nested cubic sculpture with open beams and a suspended core."""
+    phase = tau * index / 20
+    yaw = phase/4 + .48
+    pitch = -.46 + .055*sin(phase)
+    roll = -.10 + .045*cos(phase)
+    cy,sy,cp,sp,cr,sr=cos(yaw),sin(yaw),cos(pitch),sin(pitch),cos(roll),sin(roll)
+    size = 15
+    scale = 3.55
+    ramp = " .:;+*x%#@$"
+
+    def occupied(cell):
+        x,y,z=cell
+        if min(cell)<0 or max(cell)>=size:
+            return False
+        # Outer scaffold and a smaller suspended solid cube.
+        # The nested construction has genuine open space from every angle.
+        outer = sum(v<2 or v>=size-2 for v in cell) >= 2
+        core = min(cell)>=5 and max(cell)<=9
+        return outer or core
+
+    def to_world(x,y,z):
+        x,y=x*cr+y*sr,y*cr-x*sr
+        y,z=y*cp+z*sp,z*cp-y*sp
+        return (x*cy-z*sy,y,z*cy+x*sy)
+
+    def to_view(x,y,z):
+        x,z=x*cy+z*sy,z*cy-x*sy
+        y,z=y*cp-z*sp,z*cp+y*sp
+        return (x*cr-y*sr,x*sr+y*cr,z)
+
+    direction=to_world(0,0,-1)
+    step=tuple(1 if d>0 else -1 for d in direction)
+    inv=tuple(1/d if abs(d)>1e-8 else 1e8 for d in direction)
+    delta=tuple(abs(v) for v in inv)
+    normals=[]
+    for axis in range(3):
+        normal=[0.,0.,0.]
+        normal[axis]=-step[axis]
+        nx,ny,nz=to_view(*normal)
+        diffuse=max(0.,-.56*nx-.52*ny+.64*nz)
+        normals.append(.38+.57*diffuse)
+
+    def ray(x,y):
+        origin=tuple(v+size/2 for v in to_world(x/scale,y/scale,14.))
+        intervals=[sorted((-origin[k]*inv[k],(size-origin[k])*inv[k])) for k in range(3)]
+        axis=max(range(3),key=lambda k:intervals[k][0])
+        enter=intervals[axis][0]
+        leave=min(v[1] for v in intervals)
+        if enter>=leave:
             return " "
-        if dy > -1+2*sin(.54*x):
-            return "@"
-        if r > .86 or abs(sin(x*.21/(1.09+dy/54))) < .2:
-            return "#"
-        return " .:+x%@"[int(2+2*(1-r)+1.6*cos(.32*x+dy*.12))]
-
-    def tendrils(x, y):
-        for n in range(-4, 5):
-            t = y+10
-            if 0 < t < 51-4*abs(n)-6*(n%2):
-                delta = abs(x-n*5.7-3*sin(.17*t+n)-.08*t)
-                if delta < 2.1-t*.029:
-                    return ["+", "@", "%"][n%3] if delta < 1 else ":"
+        t=enter+1e-5
+        pos=[origin[k]+direction[k]*t for k in range(3)]
+        cell=[max(0,min(size-1,int(v))) for v in pos]
+        border=[((cell[k]+(step[k]>0))-origin[k])*inv[k] for k in range(3)]
+        while t < leave and 0<=min(cell) and max(cell)<size:
+            if occupied(cell):
+                face=normals[axis]
+                # Surfaces behind the front envelope have deeper shadows.
+                attenuation = .42+.58*exp(-.13*(t-enter))
+                if min(cell)>=5 and max(cell)<=9:
+                    attenuation = .95
+                face *= attenuation
+                hit=[origin[k]+direction[k]*t for k in range(3)]
+                for other in range(3):
+                    if other == axis:
+                        continue
+                    fraction=hit[other]-cell[other]
+                    neighbor=cell.copy()
+                    neighbor[other]+= -1 if fraction<.5 else 1
+                    distance=min(fraction,1-fraction)
+                    if distance < .16 and not occupied(neighbor):
+                        # Exposed rims catch a narrow line of light.
+                        face=max(face,(.78+.20*normals[axis])*attenuation)
+                face+=.018*cos(.74*x+.27*y)
+                tone=max(0,min(len(ramp)-1,int(face*len(ramp))))
+                return ramp[tone]
+            axis=min(range(3),key=lambda k:border[k])
+            t=border[axis]
+            if t>=leave:
+                break
+            cell[axis]+=step[axis]
+            border[axis]+=delta[axis]
         return " "
 
-    return field(tendrils, "drift") + field(bell, "pulse")
-
-
-def butterfly():
-    def wing(x, y):
-        x = abs(x)
-        if x < 2 and -12 <= y < 17:
-            return "@"
-        if y < -10 and y > -24 and abs(x+.65*(y+11)) < 1.1:
-            return "+"
-        a, b = x-22, y+14
-        upper = ((a-.66*b)/24)**2 + ((b+.66*a)/13)**2
-        lower = ((x-17)/13)**2 + ((y-15)/17)**2
-        r = min(upper, lower)
-        if r > 1 or x < 2.5:
-            return " "
-        spot = min(((x-31)/5)**2+((y+21)/4)**2, ((x-19)/6)**2+((y-19)/6)**2)
-        if spot < 1:
-            return "@" if spot < .34 else " "
-        if r > .76:
-            return "@" if sin(x+y) > -.65 else "+"
-        if abs(sin(atan2(y, x)*14 + .05*x)) < .24:
-            return " "
-        return "#%*+"[int((x+y)/6)%4]
-
-    return field(wing, "flutter")
-
-
-def koi():
-    def fish(x, y):
-        # Follow a circular centreline from the round nose to a forked tail.
-        t = (atan2(y, x)+1.42) % tau
-        radius = sqrt(x*x+y*y)
-        v = radius - 25 - 3*sin(3*t)
-        if t > 2.04:
-            u = (t-2.04)/.78
-            if u < 1 and abs(v) < 1+11*u and abs(v) > 17*(u-.5):
-                return "%" if abs(v) < 7 else "+"
-            return " "
-        if .43 < t < 1.04 and abs(v) < 10+7*sin((t-.43)*5) and abs(v) > 9:
-            return "+" if t < .94 else ":"
-        width = 11*min(1, sqrt(t*4.4)) * (1-.88*(t/2.04)**1.65)
-        if abs(v) > width:
-            return " "
-        if abs(t-.22) < .074 and 3 < abs(v) < 8:
-            return " "
-        if abs(v) > width-1.4:
-            return "*"
-        if sin(t*11+.44*v)+cos(.52*v) > .71:
-            return ":"
-        return "@%#"[round(t*28+v*.4)%3]
-
-    body = field(fish)
-    return (f'<g class="swim">{body}<g transform="rotate(180 220 220)" '
-            f'>{body}</g></g>')
-
-
-def galaxy():
-    rng = Random(347)
-
-    def spiral(x, y):
-        r = sqrt(x*x+y*y)
-        if r > 45:
-            return " "
-        theta = atan2(y, x)
-        arms = (.5+.5*cos(3*theta-r*.32))**3
-        core = 1.5*exp(-r*r/98)
-        density = core + arms*(1-r/49)**.63
-        if rng.random() < .045:
-            return rng.choice(".*+:")
-        brightness = density*(.65+rng.random()*.65)
-        return "  .:;+*x%@#"[min(10, int(12*brightness))]
-
-    return field(spiral, "spiral")
-
-
-def sailboat():
-    def boat(x, y):
-        if 18 <= y < 28 and abs(x) < 33-(y-18)*1.5:
-            if y == 21 and abs(x) < 22 and int(x+25)%7 < 3:
-                return " "
-            return "@" if y < 24 else "%"
-        if abs(x+3) < 1 and -39 < y < 20:
-            return "@"
-        if -39 <= y < -32 and 0 < x+2 < 15-abs(y+36)*4:
-            return "#"
-        if -31 <= y < 15:
-            u = (y+31)/46
-            if -6-27*u < x < -6:
-                return "+" if x < -4-25*u else "#"
-            if 0 < x < 30*u+6*sin(u*3.14):
-                return "@" if x < 20*u else "%"
-        return " "
-
-    def sea(x, y):
-        if 28 < y < 42 and abs(x) < 36-(y-28)*1.54:
-            return "~" if sin(.31*x+1.35*y) > -.35 else " "
-        if -22 < y < -9 and x > 18 and abs(y+15+abs(x-28)*.56) < 1.1:
-            return "+"
-        return " "
-
-    return field(boat, "sail") + field(sea, "tide")
-
-
-def saturn():
-    return f"""<g class="tilt"><text>{glyph_rows(planet())}</text>
-      <text>{glyph_rows(planet(True))}</text></g>
-      <g transform="translate(220 220)">
-        <g class="moon"><text x="-17" y="-175" font-size="18" fill="var(--crest)">(@)</text>
-        <path d="M-94 -153A180 180 0 0 1 -24 -178" fill="none" stroke="var(--blue)" stroke-dasharray="2 5"/></g>
-      </g>"""
+    return ["".join(ray(i-49.5,2*j-49) for i in range(COLS)) for j in range(ROWS)]
 
 
 SCENES = {
     "knot": lambda: strip(knot_frame, FRAMES, 3.6),
-    "butterfly": butterfly,
-    "planet": saturn,
-    "koi": koi,
-    "crane": lambda: strip(crane_frame, 16, 1.6),
-    "jellyfish": jellyfish,
-    "galaxy": galaxy,
-    "sailboat": sailboat,
+    "helix": lambda: strip(helix_frame, 20, 3.2),
+    "blackhole": blackhole,
+    "cube": lambda: strip(cube_frame, 20, 3.2),
 }
 SLOT, FADE = 7.2, 1.2
 CYCLE = SLOT * len(SCENES)
@@ -314,33 +304,27 @@ def sculptures():
 
 
 def wordmark():
-    """Resolve the handle once, leaving it legible throughout the loop."""
+    """Keep the glyph texture intact while a single horizontal reveal exposes it."""
     rng = Random(347)
     blocks = []
     for n, letter in enumerate("tingfeng347"):
-        rows = FONT[letter]
-        glyphs, noise, shapes = [], [], []
-        for j, row in enumerate(rows):
-            for i in range(5):
-                x, y = i*9, j*12
-                if row & (16 >> i):
-                    shapes.append(f"M{x} {y}h9v12h-9z")
+        shapes, glyphs = [], []
+        for j, bits in enumerate(FONT[letter]):
+            if not bits:
+                continue
+            shapes.extend(f"M{i*9} {j*12}h9v12h-9z" for i in range(5) if bits & (16 >> i))
             for sub in range(2):
-                line = "".join(rng.choice(("@@", "##", "$$", "%%", "#@")) if row & (16 >> i)
+                line = "".join(rng.choice(("@@", "##", "$$", "%%", "#@")) if bits & (16 >> i)
                                else "  " for i in range(5))
-                if line.strip():
-                    glyphs.append(f'<tspan x="0" y="{j*12+sub*6+5.6}">{line}</tspan>')
-                dust = "".join(rng.choice("    /.-+010*") for _ in range(10))
-                noise.append(f'<tspan x="0" y="{j*12+sub*6+5.6}">{dust}</tspan>')
+                glyphs.append(f'<tspan x="0" y="{j*12+sub*6+5.6}">{line}</tspan>')
         offset = n*54 + (8 if n >= 8 else 0)
-        delay = n*.055
         color = "ink" if n < 8 else "blue"
-        blocks.append(f'<g transform="translate({offset} 0)" style="--delay:{delay:.3f}s">'
-                      f'<text class="dust" fill="var(--line)">{"".join(noise)}</text>'
-                      f'<g class="letter" fill="var(--{color})">'
+        blocks.append(f'<g transform="translate({offset} 0)" fill="var(--{color})">'
                       f'<path opacity=".44" d="{"".join(shapes)}"/>'
-                      f'<text>{"".join(glyphs)}</text></g></g>')
-    return '<g xml:space="preserve" font-size="8.18" style="font-size-adjust:ch-width .55" font-weight="bold">' + "".join(blocks) + '</g>'
+                      f'<text>{"".join(glyphs)}</text></g>')
+    return ('<g class="wordmark" clip-path="url(#wordmark-reveal)" xml:space="preserve" '
+            'font-size="8.18" style="font-size-adjust:ch-width .55" font-weight="bold">'
+            + "".join(blocks) + '</g>')
 
 
 def orbit():
@@ -375,42 +359,30 @@ svg{{{colors};--opening:0s}}
 @supports (animation-delay:random(0s,1s)){{
  svg{{--opening:random(--art, -{CYCLE-SLOT:g}s, 0s, {SLOT:g}s)}}
 }}
-/* Each 7.2 s slot ends with a 1.2 s dissolve. Keep both reels laid out
-   through the handoff so the first frame never triggers a layout rebuild. */
+/* Keep the reels laid out during the dissolve, but skip painting fully
+   transparent scenes until their next fade-in. */
 .scene{{animation:scene {CYCLE:g}s ease-in-out calc(var(--opening) + var(--offset) - {CYCLE:g}s) infinite}}
 @keyframes scene{{
-  0%,{100*(SLOT-FADE)/CYCLE:.9f}%,100%{{opacity:1}}
-  {100*SLOT/CYCLE:.9f}%,{100-100*FADE/CYCLE:.9f}%{{opacity:0}}
+  0%,{100*(SLOT-FADE)/CYCLE:.9f}%,100%{{opacity:1;visibility:visible}}
+  {100*SLOT/CYCLE:.9f}%,{100-100*FADE/CYCLE:.9f}%{{opacity:0;visibility:hidden}}
 }}
-.flutter,.swim,.spiral,.pulse,.sail,.drift{{transform-origin:220px 220px}}
-.flutter{{animation:flap .92s steps(15) infinite alternate}}
-@keyframes flap{{from{{transform:scaleX(.62) translateY(11px)}}to{{transform:scaleX(1.05) translateY(-13px)}}}}
-.swim{{animation:rotate 12s steps(144) infinite reverse}}
-.spiral{{animation:rotate 16s steps(192) infinite}}
-.pulse{{animation:pulse 1.8s steps(24) infinite alternate}}
-@keyframes pulse{{from{{transform:scale(1.08,.93)}}to{{transform:scale(.86,1.1) translateY(-7px)}}}}
-.drift{{animation:drift 1.8s steps(24) infinite alternate}}
-@keyframes drift{{from{{transform:skewX(-6deg)}}to{{transform:skewX(6deg) scale(.9,.94)}}}}
-.sail{{animation:sail 2.4s steps(32) infinite alternate}}
-@keyframes sail{{from{{transform:rotate(-5deg) translateY(5px)}}to{{transform:rotate(6deg) translateY(-6px)}}}}
-.tide{{animation:tide 2.4s steps(32) infinite alternate}}
-@keyframes tide{{from{{transform:translateX(-12px)}}to{{transform:translateX(12px)}}}}
-.tilt{{transform-origin:220px 220px;animation:tilt 3.6s steps(36) infinite alternate}}
-@keyframes tilt{{from{{transform:rotate(-12deg)}}to{{transform:rotate(12deg)}}}}
-.moon{{animation:rotate 7.2s steps(72) infinite}}
 text{{font-family:{MONO};font-variant-ligatures:none;white-space:pre}}
 @keyframes reel{{to{{transform:translateY(var(--end))}}}}
 .track{{animation:rotate 20s steps(200,end) infinite}}
 @keyframes rotate{{to{{transform:rotate(360deg)}}}}
-.letter{{animation:decode 1.65s var(--delay) both}}
-.dust{{animation:noise 1.65s var(--delay) both}}
-@keyframes decode{{0%,1%{{opacity:.5;transform:translateY(6px)}}18%,100%{{opacity:1;transform:none}}}}
-@keyframes noise{{0%,20%,100%{{opacity:0}}8%{{opacity:.85}}}}
+.hero-greeting{{animation:hero-in .22s ease-out both}}
+.hero-role{{animation:hero-in .28s cubic-bezier(.22,1,.36,1) .28s both}}
+.wordmark-clip{{transform-origin:-2px -3px;animation:scan-in .80s linear .07s both}}
+@keyframes hero-in{{from{{opacity:0;transform:translateY(4px)}}to{{opacity:1;transform:translateY(0)}}}}
+@keyframes scan-in{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
 @media(prefers-reduced-motion:reduce){{
- *{{animation:none!important}}.dust,.scene:not(#knot){{display:none}}
+ *{{animation:none!important}}.scene:not(#knot){{display:none}}
 }}
 </style>
 <defs>
+  <clipPath id="wordmark-reveal" clipPathUnits="userSpaceOnUse">
+    <rect class="wordmark-clip" x="-2" y="-3" width="600" height="115"/>
+  </clipPath>
   <linearGradient id="wind" gradientUnits="userSpaceOnUse" x1="95" y1="35" x2="345" y2="408">
     <stop stop-color="var(--crest)"/>
     <stop offset=".5" stop-color="var(--blue)"/>
@@ -418,9 +390,9 @@ text{{font-family:{MONO};font-variant-ligatures:none;white-space:pre}}
   </linearGradient>
 </defs>
   <g transform="translate({31 if mobile else 40} {mark_y})">
-    <text y="-33" font-size="26" fill="var(--ink)">Hi there 👋, I'm</text>
+    <text class="hero-greeting" y="-33" font-size="26" fill="var(--ink)">Hi there 👋, I'm</text>
     {wordmark()}
-    <text y="157" font-size="25" fill="var(--ink)"><tspan fill="var(--blue)" font-weight="bold">&gt;_ </tspan>Full-stack &amp; AI agent developer</text>
+    <text class="hero-role" y="157" font-size="25" fill="var(--ink)"><tspan fill="var(--blue)" font-weight="bold">&gt;_ </tspan>Full-stack &amp; AI agent developer</text>
   </g>
   <g transform="{pos}">{orbit()}
     {sculptures()}</g>

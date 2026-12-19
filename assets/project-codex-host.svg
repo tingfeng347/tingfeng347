@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="404" height="46" viewBox="0 0 404 46">
-<title>codex-host · ★ 4.2k</title>
+<title>codex-host · ★ 4.3k</title>
 <style>
 text{font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#1559ae}
 .count{font:15px Consolas,monospace;fill:#384963}
@@ -17,5 +17,5 @@ text{font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
 </g>
 <text x="40" y="29">codex-host</text>
 <path class="star" transform="translate(317 14)" d="M9 0L11.7 5.8 18 6.6 13.4 11 14.6 17.5 9 14.4 3.4 17.5 4.6 11 0 6.6 6.3 5.8Z"/>
-<text class="count" x="386" y="28" text-anchor="end">4.2k</text>
+<text class="count" x="386" y="28" text-anchor="end">4.3k</text>
 </svg>

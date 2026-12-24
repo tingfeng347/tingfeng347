@@ -32,13 +32,13 @@
 ## Open source contributions
 
 <p align="center">
-  <a href="https://github.com/farion1231/cc-switch"><img align="middle" src="./assets/project-cc-switch.svg" width="404" alt="cc-switch · ★ 163k" /></a>
-  <a href="https://github.com/AlexsJones/llmfit"><img align="middle" src="./assets/project-llmfit.svg" width="404" alt="llmfit · ★ 41.8k" /></a>
-  <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin"><img align="middle" src="./assets/project-awesome-dsh-plugin.svg" width="404" alt="awesome-dsh-plugin · ★ 27k" /></a>
+  <a href="https://github.com/farion1231/cc-switch"><img align="middle" src="./assets/project-cc-switch.svg" width="404" alt="cc-switch · ★ 164k" /></a>
+  <a href="https://github.com/AlexsJones/llmfit"><img align="middle" src="./assets/project-llmfit.svg" width="404" alt="llmfit · ★ 41.9k" /></a>
+  <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin"><img align="middle" src="./assets/project-awesome-dsh-plugin.svg" width="404" alt="awesome-dsh-plugin · ★ 27.1k" /></a>
   <a href="https://github.com/timqian/chinese-independent-blogs"><img align="middle" src="./assets/project-chinese-independent-blogs.svg" width="404" alt="chinese-independent-blogs · ★ 24.8k" /></a>
   <a href="https://github.com/xerrors/Yuxi"><img align="middle" src="./assets/project-Yuxi.svg" width="404" alt="Yuxi · ★ 7.9k" /></a>
-  <a href="https://github.com/BytePioneer-AI/codex-host"><img align="middle" src="./assets/project-codex-host.svg" width="404" alt="codex-host · ★ 4.3k" /></a>
-  <a href="https://github.com/DEEIX-AI/cpui"><img align="middle" src="./assets/project-cpui.svg" width="404" alt="cpui · ★ 2.5k" /></a>
+  <a href="https://github.com/BytePioneer-AI/codex-host"><img align="middle" src="./assets/project-codex-host.svg" width="404" alt="codex-host · ★ 4.4k" /></a>
+  <a href="https://github.com/DEEIX-AI/cpui"><img align="middle" src="./assets/project-cpui.svg" width="404" alt="cpui · ★ 2.8k" /></a>
   <a href="https://github.com/0xsline/awesome-deepseek-harness"><img align="middle" src="./assets/project-awesome-deepseek-harness.svg" width="404" alt="awesome-deepseek-harness · ★ 1.5k" /></a>
 </p>
 

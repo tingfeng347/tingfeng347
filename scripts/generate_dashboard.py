@@ -413,8 +413,9 @@ def typing_session(c, start):
 
 CONTRIBUTION_THEMES = {
     "dark": ("profile-night-green.svg", "profile-night-rainbow.svg", "profile-night-view.svg"),
+    # Gitblock's tiled textures stall Chromium when the terminal repaints on Windows.
     "light": ("profile-green-animate.svg", "profile-season-animate.svg",
-              "profile-south-season-animate.svg", "profile-gitblock.svg"),
+              "profile-south-season-animate.svg"),
 }
 
 def scope_contribution_css(css):

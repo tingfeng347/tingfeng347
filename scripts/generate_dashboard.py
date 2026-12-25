@@ -27,898 +27,127 @@ Only the standard library is used, so the workflow needs no install step.
 
 from __future__ import annotations
 
-import base64
 import datetime as dt
-import json
 import os
-import random
-import re
-import subprocess
-import sys
-import time
-import urllib.request
-import xml.etree.ElementTree as ET
 from pathlib import Path
+import random
+import sys
+import urllib.request
 
-LOGIN = sys.argv[1] if len(sys.argv) > 1 else "tingfeng347"
-OUT = Path(__file__).resolve().parent.parent / "assets"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
 
-W, H = 1160, 800
-X0 = 40
-ADV = 9.6  # monospace cell at 16px
-PLAYBACK_SPEED = 2.0  # double all typing and handover speeds together
-TYPE_BASE = 0.045 / PLAYBACK_SPEED  # steady pace between keystrokes
-TYPE_JITTER = 0.008 / PLAYBACK_SPEED  # small human variation
-WORD_BEAT = 0.04 / PLAYBACK_SPEED  # a breath after every space
-TYPE_LEAD = 0.16 / PLAYBACK_SPEED  # caret lead-in before the first keystroke
-TYPE_TAIL = 0.30 / PLAYBACK_SPEED  # beat between commands
-TYPE_HOLD = 0.08  # paint the last glyph before an embedded SVG's animation ends
-BADGE_START = 0.38
-BADGE_STAGGER = 0.055
-BADGE_FADE = 0.22
-CONTRIB_START = BADGE_START + 0.18
-SVG_NS = "http://www.w3.org/2000/svg"
-ET.register_namespace("", SVG_NS)
-MONO = "ui-monospace,'SFMono-Regular','JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace"
+from dashboard_lib import assets as _assets  # noqa: E402
+from dashboard_lib import github_data as _github_data  # noqa: E402
+from dashboard_lib import motion as _motion  # noqa: E402
+from dashboard_lib import render_desktop as _desktop  # noqa: E402
+from dashboard_lib import render_mobile as _mobile  # noqa: E402
+from dashboard_lib.config import (  # noqa: E402, F401
+    ADV,
+    BADGE_FADE,
+    BADGE_ROWS,
+    BADGE_STAGGER,
+    BADGE_START,
+    COMMANDS,
+    CONTRIB_START,
+    CONTRIBUTION_THEMES,
+    DEFAULT_LOGIN,
+    DEFAULT_OUT,
+    H,
+    LANG_COLORS,
+    M_BADGE,
+    M_BADGE_GAP,
+    M_BADGE_STEP,
+    M_BADGES_ROWS,
+    M_BADGES_TOP,
+    M_CMD,
+    M_HOST,
+    M_LABEL,
+    M_LEGEND,
+    M_META,
+    M_NUM,
+    MH,
+    MOBILE_COMMANDS,
+    MONO,
+    MW,
+    MX0,
+    PLAYBACK_SPEED,
+    SVG_NS,
+    THEMES,
+    TYPE_BASE,
+    TYPE_HOLD,
+    TYPE_JITTER,
+    TYPE_LEAD,
+    TYPE_TAIL,
+    W,
+    WORD_BEAT,
+    X0,
+)
 
-THEMES = {
-    "dark": dict(
-        fg="#e6edf3", muted="#8b949e",
-        accent="#72caff", accent2="#58a6ff", warn="#d29922", key="#39c5cf",
-        stat_colors=["#3fb950", "#58a6ff", "#a371f7", "#f0883e", "#d29922"],
-        heat=["#21262d", "#0e4429", "#006d32", "#26a641", "#39d353"],
-    ),
-    "light": dict(
-        fg="#1f2328", muted="#656d76",
-        accent="#204bef", accent2="#0969da", warn="#9a6700", key="#1b7c83",
-        stat_colors=["#1a7f37", "#0969da", "#8250df", "#bc4c00", "#9a6700"],
-        heat=["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
-    ),
-}
+LOGIN = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_LOGIN
+OUT = DEFAULT_OUT
 
-LANG_COLORS = ["#3b82f6", "#f97316", "#22c55e", "#eab308", "#a855f7", "#ec4899"]
+# Re-exported module references kept for tests patching dashboard.random / urllib.request.
+BY_REPO = _github_data.BY_REPO
+META = _github_data.META
+badge_reveal_end = _motion.badge_reveal_end
+embed_snake = _assets.embed_snake
+esc = _motion.esc
+keystroke_times = _motion.keystroke_times
+mobile_badges = _mobile.mobile_badges
+scope_contribution_css = _assets.scope_contribution_css
+share_contribution_paints = _assets.share_contribution_paints
+typing_track = _motion.typing_track
+wipe = _motion.wipe
 
-# tech-stack badges: (url_label, hex, logo, logoColor)
-BADGE_ROWS = [
-    [("Python", "3776AB", "python", "white"), ("Java", "F89820", "openjdk", "white"),
-     ("Go", "00ADD8", "go", "white"), ("Rust", "000000", "rust", "white"),
-     ("TypeScript", "3178C6", "typescript", "white"), ("Node.js", "339933", "nodedotjs", "white")],
-    [("FastAPI", "009688", "fastapi", "white"), ("Vue.js", "4FC08D", "vuedotjs", "white"),
-     ("React", "61DAFB", "react", "black"), ("LangGraph", "2C3E50", "langchain", "white"),
-     ("LlamaIndex", "6A0DAD", "openai", "white"), ("PyTorch", "EE4C2C", "pytorch", "white")],
-    [("vLLM", "000000", "nvidia", "white"), ("Git", "F05032", "git", "white"),
-     ("Neo4j", "4581C3", "neo4j", "white"), ("MySQL", "4479A1", "mysql", "white"),
-     ("Docker", "2496ED", "docker", "white"), ("Linux", "FCC624", "linux", "black"),
-     ("VS_Code", "007ACC", "visualstudiocode", "white"), ("Agent", "6C5CE7", "robotframework", "white")],
-]
-
-COMMANDS = [
-    "vim agent.py",
-    "python3 -m pytest -q",
-    'git commit -am "feat: profile"',
-    "neofetch",
-]
-
-
-# ── data ──────────────────────────────────────────────────────────────
 
 def graphql(token, query, variables):
-    req = urllib.request.Request(
-        "https://api.github.com/graphql",
-        data=json.dumps({"query": query, "variables": variables}).encode(),
-        headers={"Authorization": f"bearer {token}", "User-Agent": LOGIN},
-    )
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                body = json.load(resp)
-            break
-        except OSError:
-            if attempt == 2:
-                raise
-            time.sleep(2 + attempt * 3)
-    if "errors" in body:
-        sys.exit(f"GraphQL error: {body['errors']}")
-    return body["data"]
-
-
-META = """query($login:String!){user(login:$login){
-  login name createdAt followers{totalCount} repositories(privacy:PUBLIC){totalCount}
-  starRepos: repositories(privacy:PUBLIC, ownerAffiliations:OWNER, isFork:false, first:100){
-    nodes{stargazerCount}}
-  contributionsCollection{totalCommitContributions totalIssueContributions
-    totalPullRequestContributions totalPullRequestReviewContributions
-    contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}"""
-
-BY_REPO = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){
-  contributionsCollection(from:$from,to:$to){commitContributionsByRepository(maxRepositories:100){
-    repository{nameWithOwner stargazerCount primaryLanguage{name}}
-    contributions(first:100){nodes{occurredAt commitCount}}}}}}"""
+    return _github_data.graphql(token, query, variables, login=LOGIN)
 
 
 def fetch(token):
-    user = graphql(token, META, {"login": LOGIN})["user"]
-    cc = user["contributionsCollection"]
-    weeks = [[(d["date"], d["contributionCount"]) for d in w["contributionDays"]]
-             for w in cc["contributionCalendar"]["weeks"]]
-
-    start = dt.date.fromisoformat(weeks[0][0][0])
-    end = dt.date.fromisoformat(weeks[-1][-1][0]) + dt.timedelta(days=1)
-
-    languages: dict[str, int] = {}
-    repos: dict[str, dict] = {}
-    cursor = start
-    while cursor < end:
-        upto = min(cursor + dt.timedelta(days=91), end)
-        span = {"login": LOGIN, "from": f"{cursor}T00:00:00Z", "to": f"{upto}T00:00:00Z"}
-        data = graphql(token, BY_REPO, span)["user"]["contributionsCollection"]
-        for entry in data["commitContributionsByRepository"]:
-            repo = entry["repository"]
-            name = repo["nameWithOwner"]
-            lang = (repo.get("primaryLanguage") or {}).get("name")
-            total = sum(n["commitCount"] for n in entry["contributions"]["nodes"])
-            if not total:
-                continue
-            repos.setdefault(name, {"commits": 0, "stars": repo.get("stargazerCount", 0)})
-            repos[name]["commits"] += total
-            if lang:
-                languages[lang] = languages.get(lang, 0) + total
-        cursor = upto
-
-    active = sorted(dt.date.fromisoformat(d) for d, n in
-                    ((day, n) for week in weeks for day, n in week) if n > 0)
-
-    own = {k: v for k, v in repos.items() if k.lower().startswith(LOGIN.lower() + "/")}
-    return dict(
-        login=user["login"], since=user["createdAt"][:4],
-        followers=user["followers"]["totalCount"],
-        repos=user["repositories"]["totalCount"],
-        stars=sum(n["stargazerCount"] for n in user["starRepos"]["nodes"]),
-        commits=cc["totalCommitContributions"],
-        issues=cc["totalIssueContributions"],
-        prs=cc["totalPullRequestContributions"],
-        weeks=weeks,
-        contributions=sum(n for week in weeks for _, n in week),
-        active_days=len(active),
-        languages=sorted(languages.items(), key=lambda kv: -kv[1])[:5],
-        top_starred=sorted((own or repos).items(),
-                           key=lambda kv: (-kv[1]["stars"], -kv[1]["commits"]))[:1],
-    )
+    return _github_data.fetch(token, login=LOGIN)
 
 
 def head_hash():
-    sha = os.environ.get("GITHUB_SHA")
-    if not sha:
-        try:
-            sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
-                                 text=True, cwd=OUT.parent).stdout.strip()
-        except OSError:
-            sha = ""
-    return (sha or "-------")[:7]
+    return _github_data.head_hash(OUT.parent)
 
 
 def fetch_badge(label, color, logo, logo_color):
-    """Return (data_uri, width, height) for a shields.io flat-square badge, or None."""
-    url = (f"https://img.shields.io/badge/{label}-{color}"
-           f"?style=flat-square&logo={logo}&logoColor={logo_color}")
-    req = urllib.request.Request(url, headers={"User-Agent": LOGIN})
-    for attempt in range(2):
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                svg = resp.read()
-            w = re.search(rb'width="([0-9.]+)"', svg)
-            h = re.search(rb'height="([0-9.]+)"', svg)
-            if not w:
-                return None
-            return ("data:image/svg+xml;base64," + base64.b64encode(svg).decode(),
-                    float(w.group(1)), float(h.group(1)) if h else 20.0)
-        except OSError:
-            if attempt == 0:
-                time.sleep(1)
-    return None
+    return _github_data.fetch_badge(label, color, logo, logo_color, login=LOGIN)
 
 
 def load_badges():
-    rows = []
-    for row in BADGE_ROWS:
-        built = []
-        for label, color, logo, logo_color in row:
-            got = fetch_badge(label, color, logo, logo_color)
-            if got:
-                built.append(("img", got[0], got[1], got[2], color))
-            else:  # flat-chip fallback: keep the shape if shields is unreachable
-                text = label.replace("_", " ")
-                built.append(("chip", text, 18 + len(text) * 7.4, 20.0, color))
-        rows.append(built)
-    return rows
+    return _github_data.load_badges(login=LOGIN, badge_rows=BADGE_ROWS)
 
 
 def refresh_snakes():
-    """Refresh the daily snake assets published by the existing snake workflow."""
-    for theme, suffix in (("light", ""), ("dark", "-dark")):
-        cached = OUT / f"snake-{theme}.svg"
-        url = (f"https://raw.githubusercontent.com/{LOGIN}/{LOGIN}/output/"
-               f"github-contribution-grid-snake{suffix}.svg")
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": LOGIN})
-            with urllib.request.urlopen(req, timeout=20) as response:
-                svg = response.read().decode("utf-8")
-            # Validate before replacing a working offline copy.
-            embed_snake(svg, 0)
-            cached.write_text(svg, encoding="utf-8")
-        except (OSError, UnicodeError, ET.ParseError, ValueError) as exc:
-            if not cached.exists():
-                raise
-            print(f"snake {theme}: using cached asset ({type(exc).__name__})", file=sys.stderr)
-
-
-def embed_snake(svg, begin):
-    """Inline Platane/snk artwork, namespacing its CSS and aligning playback.
-
-    Nested remote images cannot be relied upon in a README image. Keep the
-    original vector animation in this document instead. In particular snk's
-    `.cc` cell class must never inherit our command clip's scaleX(0).
-    """
-    root = ET.fromstring(svg)
-    if root.tag != f"{{{SVG_NS}}}svg":
-        raise ValueError("Expected an SVG snake asset")
-    style = root.find(f"{{{SVG_NS}}}style")
-    if style is None or not style.text:
-        raise ValueError("Snake asset has no animation stylesheet")
-    # The generated artwork only needs vector shapes and CSS, never scripts,
-    # external images, event handlers or embedded HTML.
-    allowed = {"svg", "desc", "title", "style", "rect", "g", "path", "defs", "clipPath"}
-    for node in root.iter():
-        if node.tag.removeprefix(f"{{{SVG_NS}}}") not in allowed:
-            raise ValueError("Unexpected element in snake asset")
-        if any(key.lower().startswith("on") or key.endswith("href") for key in node.attrib):
-            raise ValueError("Unexpected external reference in snake asset")
-
-    css = style.text
-    classes = {name for node in root.iter() for name in node.get("class", "").split()}
-    names = re.findall(r"@keyframes\s+([\w-]+)", css)
-    if not names or "s" not in classes:
-        raise ValueError("Snake animation is missing")
-    for node in root.iter():
-        if "class" in node.attrib:
-            node.set("class", " ".join(f"snk-{name}" for name in node.get("class").split()))
-    selectors = "|".join(re.escape(name) for name in sorted(classes, key=len, reverse=True))
-    css = re.sub(r"\.(" + selectors + r")(?![\w-])", lambda m: f".snk-{m[1]}", css)
-    css = css.replace(":root", ".snake-art")
-    css = re.sub(r"(@keyframes\s+|animation-name\s*:\s*)([\w-]+)",
-                 lambda m: m[1] + (f"snk-{m[2]}" if m[2] in names else m[2]), css)
-    css += (f".snake-art .snk-c,.snake-art .snk-s,.snake-art .snk-u"
-            f"{{animation-delay:{begin:.3f}s;animation-fill-mode:backwards}}")
-    style.text = css
-    root.set("class", "snake-art")
-    root.set("x", str(X0))
-    root.set("y", "484")
-    root.set("width", str(W - 2 * X0))
-    root.set("height", "236")
-    root.set("preserveAspectRatio", "xMidYMid meet")
-    return (f'<g class="snake-panel" style="animation-delay:{begin:.3f}s">'
-            f'{ET.tostring(root, encoding="unicode")}</g>')
-
-
-# ── drawing helpers ───────────────────────────────────────────────────
-
-def esc(text):
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def wipe(cid, x, y, w, h, begin, dur):
-    """Reveal a fixed-size clip with a transform; CSS can disable it accessibly."""
-    return (f'<clipPath id="{cid}" clipPathUnits="userSpaceOnUse">'
-            f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" '
-            f'style="transform-origin:{x:.1f}px {y:.1f}px;'
-            f'animation:reveal {dur:.2f}s cubic-bezier(.25,1,.4,1) {begin:.2f}s both"/>'
-            f'</clipPath>')
-
-
-def keystroke_times(text, start, rng):
-    """Build the terminal's lightly varied character landing times."""
-    lands, at = [], start
-    for k, ch in enumerate(text):
-        if k:
-            at += TYPE_BASE + rng.uniform(-TYPE_JITTER, TYPE_JITTER)
-            if ch == " " or text[k - 1] == " ":
-                at += WORD_BEAT
-        lands.append(at)
-    return lands
-
-
-def typing_track(text, advances, start, key, rng):
-    """Use the same keystrokes and word pauses for the reveal and caret."""
-    lands = keystroke_times(text, start, rng)
-    dur = max(lands[-1] - start, TYPE_HOLD)
-    span = TYPE_LEAD + dur
-    clip_dur = dur + TYPE_HOLD
-    width = sum(advances)
-    glide = ['0%{transform:translateX(0)}',
-             f'{TYPE_LEAD * 0.55 / span * 100:.4f}%{{transform:translateX(0)}}']
-    reveal, edge = [], 0.0
-    for advance, when in zip(advances, lands):
-        edge += advance
-        glide.append(f'{(TYPE_LEAD + when - start) / span * 100:.4f}%'
-                     f'{{transform:translateX({edge:.3f}px)}}')
-        reveal.append(f'{(when - start) / clip_dur * 100:.4f}%'
-                      f'{{transform:scaleX({edge / width:.8f});'
-                      f'animation-timing-function:steps(1,end)}}')
-    # Paint full width inside the active interval, not just at its endpoint:
-    # embedded SVG images can otherwise retain the penultimate stepped frame.
-    reveal.append('100%{transform:scaleX(1)}')
-    rules = [f'@keyframes caret{key}{{{"".join(glide)}}}',
-             f'@keyframes clip{key}{{{"".join(reveal)}}}']
-    return rules, dur, lands[-1], lands
-
-
-def typing_session(c, start):
-    """Bake one timeline per command so glyphs, clip and caret cannot drift.
-
-    Every character gets its own landing time — lightly jittered, with a beat
-    after each space — and all three moving parts are generated from that one
-    list: the clip jump that reveals the glyph, the caret, and how long the
-    caret lives. The caret interpolates between cell boundaries rather than
-    snapping to them, so nothing on screen ever jumps a whole character, and
-    each caret is retired at the instant the next prompt fades in, so two
-    carets are never visible at once.
-    """
-    prompt = f"{LOGIN}@github ~ ❯ "
-    prompt_w = len(prompt) * ADV
-    cmd_x = X0 + prompt_w
-    clips, session, rules = [], [], []
-    rng = random.Random(20261018)  # identical timing across themes and renders
-    t = start
-    for i, cmd in enumerate(COMMANDS):
-        ly = 121 + i * 32
-        n = len(cmd)
-        width = n * ADV
-        p = t - TYPE_LEAD  # prompt and caret appear here, typing starts at t
-        track_rules, dur, end, _ = typing_track(cmd, [ADV] * n, t, i, rng)
-        rules.extend(track_rules)
-        span = TYPE_LEAD + dur  # caret timeline: prompt → last glyph lands
-        clip_dur = dur + TYPE_HOLD
-
-        clips.append(
-            f'<clipPath id="cc{i}" clipPathUnits="userSpaceOnUse">'
-            f'<rect class="cc" x="{cmd_x:.1f}" y="{ly - 16}" width="{width:.1f}" height="24" '
-            f'style="transform-origin:{cmd_x:.1f}px {ly - 16:.1f}px;'
-            f'animation:clip{i} {clip_dur:.3f}s linear {t:.3f}s forwards"/></clipPath>')
-        session.append(
-            f'<text class="pr" x="{X0}" y="{ly}" xml:space="preserve" '
-            f'textLength="{prompt_w:.1f}" lengthAdjust="spacingAndGlyphs" '
-            f'style="animation-delay:{p:.3f}s">{esc(prompt)}</text>')
-        session.append(
-            f'<g clip-path="url(#cc{i})">'
-            f'<text class="kc" x="{cmd_x:.1f}" y="{ly}" '
-            f'textLength="{width:.1f}" lengthAdjust="spacingAndGlyphs">{esc(cmd)}</text></g>')
-        # last caret hands over to the blinking one; earlier ones to the next prompt
-        life = TYPE_LEAD + dur if i == len(COMMANDS) - 1 else dur + TYPE_TAIL
-        session.append(
-            f'<rect class="typing-caret" x="{cmd_x + 2:.1f}" y="{ly - 13}" width="2" height="17" '
-            f'rx="1" fill="{c["fg"]}" style="animation:caret{i} {span:.3f}s linear {p:.3f}s forwards,'
-            f'caret-presence {life:.3f}s linear {p:.3f}s forwards"/>')
-        t = end + TYPE_TAIL
-
-    typing_end = t - TYPE_TAIL
-    last_y = 121 + (len(COMMANDS) - 1) * 32
-    caret_x = cmd_x + len(COMMANDS[-1]) * ADV + 2
-    session.append(
-        f'<rect class="blink" x="{caret_x:.1f}" y="{last_y - 13}" width="2" height="17" rx="1" '
-        f'fill="{c["fg"]}" style="animation-delay:{typing_end:.3f}s"/>')
-    return clips, "".join(session), rules, typing_end + 0.16
-
-
-# ── plate ─────────────────────────────────────────────────────────────
-
-CONTRIBUTION_THEMES = {
-    "dark": ("profile-night-green.svg", "profile-night-rainbow.svg", "profile-night-view.svg"),
-    # Gitblock's tiled textures stall Chromium when the terminal repaints on Windows.
-    "light": ("profile-green-animate.svg", "profile-season-animate.svg",
-              "profile-south-season-animate.svg"),
-}
-
-def scope_contribution_css(css):
-    """Prefix selectors while leaving the upstream SVG animation intact."""
-    scoped, cursor = [], 0
-    while cursor < len(css):
-        opening = css.find("{", cursor)
-        if opening < 0:
-            scoped.append(css[cursor:])
-            break
-        header = css[cursor:opening]
-        stripped = header.strip()
-        if stripped.startswith("@"):
-            # Preserve at-rules as a block. Contribution sources use this for
-            # keyframes; their inner percentage selectors must stay untouched.
-            depth, end = 1, opening + 1
-            while end < len(css) and depth:
-                if css[end] == "{":
-                    depth += 1
-                elif css[end] == "}":
-                    depth -= 1
-                end += 1
-            scoped.append(css[cursor:end])
-            cursor = end
-            continue
-        close = css.find("}", opening + 1)
-        if close < 0:
-            scoped.append(css[cursor:])
-            break
-        leading = header[:len(header) - len(header.lstrip())]
-        selectors = header.strip()
-        prefixed = ",".join(f".contrib-art {selector.strip()}"
-                            for selector in selectors.split(","))
-        scoped.append(f"{leading}{prefixed}{{{css[opening + 1:close + 1]}")
-        cursor = close + 1
-    return "".join(scoped)
-
-
-def share_contribution_paints(chart):
-    """Animate one solid paint per palette/phase, rather than every cube face.
-
-    A one-stop gradient is a solid color. Sharing it preserves the upstream
-    RGB interpolation and negative delays while avoiding hundreds of duplicate
-    CSS animations inside the dashboard's SVG image.
-    """
-    style = chart.find(f"{{{SVG_NS}}}style")
-    if style is None or not style.text:
-        return
-    tracks = re.compile(r"(@keyframes\s+(rb-[\w-]+)\s*\{)"
-                        r"((?:[^{}]*\{[^{}]*\}\s*)+)\}")
-    names = {match[2] for match in tracks.finditer(style.text)}
-    faces = [node for node in chart.iter() if node.get("class") in names]
-    if not faces:
-        return
-    style.text = tracks.sub(
-        lambda m: m[1] + re.sub(r"\bfill\s*:", "stop-color:", m[3]) + "}",
-        style.text,
-    )
-    defs = ET.SubElement(chart, f"{{{SVG_NS}}}defs")
-    paints = {}
-    for face in faces:
-        key = (face.get("class"), face.get("style", ""))
-        if key not in paints:
-            paint_id = f"contrib-paint-{len(paints)}"
-            paints[key] = paint_id
-            gradient = ET.SubElement(defs, f"{{{SVG_NS}}}linearGradient", id=paint_id)
-            ET.SubElement(gradient, f"{{{SVG_NS}}}stop", {
-                "offset": "0", "class": key[0], "style": key[1],
-            })
-        face.set("fill", f"url(#{paints[key]})")
-        del face.attrib["class"]
-        face.attrib.pop("style", None)
+    return _assets.refresh_snakes(LOGIN, OUT)
 
 
 def contribution_preview(theme, begin, filename=None):
-    """Inline a scoped, single-play chart; nested SVG images can freeze SMIL."""
-    filename = filename or random.choice(CONTRIBUTION_THEMES[theme])
-    source = OUT.parent / "profile-3d-contrib" / filename
-    chart = ET.fromstring(source.read_bytes())
-    for child in list(chart):
-        if child.tag == f"{{{SVG_NS}}}rect" and "fill-bg" in child.get("class", "").split():
-            chart.remove(child)
-    surface = "#0d1117" if theme == "dark" else "#ffffff"
-    style = chart.find(f"{{{SVG_NS}}}style")
-    # SVG styles share the outer document: scope regular selectors, but keep
-    # keyframe names and percentage selectors at the top level. Prefixing an
-    # entire stylesheet blindly turns `@keyframes foo { 0% { ... } }` into
-    # invalid selectors, which makes every contribution cell fall back to the
-    # renderer's default black fill.
-    style.text = scope_contribution_css(style.text)
-    style.text += f"\n.contrib-art .stroke-bg {{ stroke: {surface}; }}"
-    share_contribution_paints(chart)
-    chart.set("class", "contrib-art")
-    for name, value in dict(x="688", y="0", width="424", height="281.56",
-                            preserveAspectRatio="xMidYMid meet").items():
-        chart.set(name, value)
-    animated_tags = {f"{{{SVG_NS}}}animate", f"{{{SVG_NS}}}animateTransform"}
-    for parent in chart.iter():
-        for node in list(parent):
-            if node.tag not in animated_tags:
-                continue
-            initial = node.get("values").split(';')[0]
-            if node.get("type"):
-                initial = f'{node.get("type")}({initial})'
-            parent.set(node.get("attributeName"), initial)
-            node.set("dur", "3s")
-            node.set("begin", f"{begin + .43:.3f}s")
-            node.set("repeatCount", "1")
-            node.set("fill", "freeze")
-    return (f'<g class="contrib-preview" data-contrib-theme="{filename}" '
-            f'style="animation-delay:{begin:.3f}s">'
-            f'{ET.tostring(chart, encoding="unicode")}</g>')
+    return _assets.contribution_preview(theme, begin, OUT, filename=filename)
 
 
 def closing_message(theme, begin, width, y):
-    """Keep the reveal, scramble and cursor on the contribution panel's clock."""
-    root = ET.parse(OUT / "typing-footer.svg").getroot()
-    start = f"{begin:.3f}s"
-    root.set("x", "0")
-    root.set("y", str(y))
-    root.set("width", str(width))
-    root.set("height", f"{width * 56 / 760:.2f}")
-    root.set("class", "closing")
-    root.set("style", f"--start:{start};animation-delay:{start}")
-    for node in root.iter(f"{{{SVG_NS}}}animate"):
-        node.set("begin", start)
-    # Match the selected README asset even when GitHub overrides the OS theme.
-    style = root.find(f".//{{{SVG_NS}}}style")
-    style.text = style.text.rstrip() + (f'\n.closing .final-message,.closing .cursor{{fill:{THEMES[theme]["fg"]}}}')
-    return ET.tostring(root, encoding="unicode")
+    return _assets.closing_message(theme, begin, width, y, OUT)
 
 
-def badge_reveal_end(start, count):
-    return start + (count - 1) * BADGE_STAGGER + BADGE_FADE if count else start
-
-
-def render(theme, d, sha, today, badges):
-    c = THEMES[theme]
-    defs = []
-
-    # Reveal every complete badge at its resting left-aligned position. The
-    # 3D preview opens beside the stack while the remaining badges arrive.
-    badge_svg = []
-    badge_idx = 0
-    for r, row in enumerate(badges):
-        x = X0
-        for kind, payload, bw, bh, color in row:
-            delay = BADGE_START + badge_idx * BADGE_STAGGER
-            badge_idx += 1
-            if kind == "img":
-                inner = f'<image href="{payload}" width="{bw:.0f}" height="{bh:.0f}"/>'
-            else:
-                inner = (f'<rect width="{bw:.0f}" height="{bh:.0f}" rx="3" fill="#{color}"/>'
-                         f'<text x="{bw / 2:.0f}" y="13.5" text-anchor="middle" font-size="11" '
-                         f'font-family="{MONO}" fill="#fff">{esc(payload)}</text>')
-            badge_svg.append(f'<g transform="translate({x:.1f},{2 + r * 30})">'
-                             f'<g class="badge" style="animation-delay:{delay:.3f}s">{inner}</g></g>')
-            x += bw + 8
-    preview = contribution_preview(theme, CONTRIB_START)
-
-    # The first prompt enters once the last badge has finished its short fade.
-    command_start = badge_reveal_end(BADGE_START, badge_idx) + 0.10 + TYPE_LEAD
-    command_clips, session, caret_rules, out = typing_session(c, command_start)
-    defs.extend(command_clips)
-
-    # 4) neofetch header
-    ranked = d["top_starred"] or [("—", {"stars": 0})]
-    top = ranked[0]
-    head = (
-        f'<text class="host" x="{X0}" y="304" style="animation-delay:{out:.2f}s">{LOGIN}@github</text>'
-        f'<text class="since" x="{X0 + 244}" y="304" style="animation-delay:{out + 0.05:.2f}s">since {d["since"]}</text>'
-        f'<text class="since" x="{W - X0}" y="304" text-anchor="end" '
-        f'style="animation-delay:{out + 0.05:.2f}s">top repo · {esc(top[0].split("/")[-1])} ★{top[1]["stars"]}</text>'
-        f'<line x1="{X0}" y1="318" x2="{W - X0}" y2="318" stroke="{c["key"]}" stroke-opacity=".35" '
-        f'style="opacity:0;animation:fade .4s ease-out {out:.2f}s forwards"/>'
-    )
-
-    # 5) Align the language legend with the five numbers below it.
-    langs = d["languages"]
-    total_lang = sum(v for _, v in langs) or 1
-    bar_x, bar_y, bar_w, bar_h = X0, 346, W - 2 * X0, 12
-    bar, cursor_x = [], bar_x
-    for i, (name, count) in enumerate(langs):
-        seg = max(3.0, count / total_lang * bar_w - 3)
-        bar.append(f'<rect x="{cursor_x:.1f}" y="{bar_y}" width="{seg:.1f}" height="{bar_h}" '
-                   f'rx="3" fill="{LANG_COLORS[i % len(LANG_COLORS)]}"/>')
-        cursor_x += seg + 3
-    defs.append(wipe("bar", bar_x, bar_y, bar_w, bar_h, out + 0.16, 0.62))
-    legend = []
-    for i, (name, count) in enumerate(langs):
-        lx = bar_x + i * bar_w / max(len(langs), 1)
-        col = LANG_COLORS[i % len(LANG_COLORS)]
-        delay = out + 0.35 + i * 0.09
-        legend.append(
-            f'<circle cx="{lx + 5:.1f}" cy="{bar_y + 44}" r="4.5" fill="{col}" '
-            f'style="opacity:0;animation:fade .4s ease-out {delay:.2f}s forwards"/>'
-            f'<text class="lg" x="{lx + 15:.1f}" y="{bar_y + 48}" '
-            f'style="animation-delay:{delay:.2f}s">{esc(name)} '
-            f'<tspan fill="{c["muted"]}">{count / total_lang * 100:.0f}%</tspan></text>'
-        )
-    langs_svg = f'<g clip-path="url(#bar)">{"".join(bar)}</g>' + "".join(legend)
-
-    # 6) five headline numbers, each its own colour
-    stats = [
-        (f'{d["contributions"]:,}', "contributions / year"),
-        (f'{d["commits"]:,}', "commits"),
-        (f'{d["repos"]}', "public repos"),
-        (f'{d["prs"]}', "pull requests"),
-        (f'{d["stars"]:,}', "stars"),
-    ]
-    num, lab = [], []
-    for i, (value, label) in enumerate(stats):
-        sx = X0 + i * (W - 2 * X0) / 5
-        delay = out + 0.42 + i * 0.08
-        num.append(f'<text class="num" x="{sx}" y="444" fill="{c["stat_colors"][i % 5]}" '
-                   f'style="animation-delay:{delay:.2f}s">{esc(value)}</text>')
-        lab.append(f'<text class="nl" x="{sx}" y="468" style="animation-delay:{delay + 0.05:.2f}s">{esc(label)}</text>')
-
-    # 7) Inline the existing snake animation; start it with the terminal output.
-    grid_start = out + .5
-    snake = embed_snake((OUT / f"snake-{theme}.svg").read_text(encoding="utf-8"), grid_start)
-    closing = closing_message(theme, grid_start, W, 714)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t">
-<title id="t">{LOGIN} — terminal dashboard</title>
-<style>
-text{{font-family:{MONO}}}
-.snake-panel,.closing{{opacity:0;animation:fade .45s ease-out both}}
-.contrib-preview{{opacity:1;animation:contrib-enter .43s cubic-bezier(.22,1,.36,1) both}}
-.badge{{animation:badge-in {BADGE_FADE:.3f}s cubic-bezier(.22,1,.36,1) both}}
-.pr{{font-size:16px;fill:{c["muted"]};opacity:0;animation:fade .2s cubic-bezier(.22,1,.36,1) both}}
-.pr,.kc{{font-kerning:none;font-variant-ligatures:none}}
-.kc{{font-size:16px;fill:{c["fg"]}}}
-.cc{{transform:scaleX(0)}}
-.typing-caret{{opacity:0}}
-.blink{{opacity:0;animation:blink 1.1s steps(1,end) infinite}}
-.host{{font-size:20px;font-weight:700;fill:{c["accent"]};opacity:0;animation:rise .55s cubic-bezier(.16,1,.3,1) both}}
-.since{{font-size:14px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.lg{{font-size:15px;fill:{c["fg"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.num{{font-size:30px;font-weight:700;letter-spacing:-.5px;opacity:0;animation:rise .6s cubic-bezier(.16,1,.3,1) both}}
-.nl{{font-size:14px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-{"\n".join(caret_rules)}
-@keyframes badge-in{{from{{opacity:0;transform:translateY(5px)}}to{{opacity:1;transform:translateY(0)}}}}
-@keyframes contrib-enter{{from{{opacity:0;transform:translateY(8px)}}to{{opacity:1;transform:translateY(0)}}}}
-@keyframes fade{{to{{opacity:1}}}}
-@keyframes rise{{from{{opacity:0;transform:translateY(12px)}}to{{opacity:1;transform:translateY(0)}}}}
-@keyframes reveal{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
-@keyframes caret-presence{{0%{{opacity:0}}3%{{opacity:1}}99.5%{{opacity:1}}100%{{opacity:0}}}}
-@keyframes blink{{0%{{opacity:1}}50%{{opacity:0}}}}
-@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}
-.pr,.blink,.host,.since,.lg,.num,.nl,.badge,.snake-panel,.closing{{opacity:1}}
-.cc{{transform:none!important}}.typing-caret{{display:none}}
-.snake-art .snk-s,.snake-art .snk-u{{display:none}}
-}}
-</style>
-<defs>{"".join(defs)}</defs>
-<g class="intro-layout">
-{"".join(badge_svg)}
-</g>
-{preview}
-{session}
-{head}
-{langs_svg}
-{"".join(num)}
-{"".join(lab)}
-{snake}
-{closing}
-</svg>
-"""
-
-
-# ── mobile plate ─────────────────────────────────────────────────────
-#
-# The desktop plate is 1160 units wide. GitHub renders it at ~846 px on a
-# laptop but at ~308 px on a phone, where its 13 px labels collapse to 3.5 px
-# and the whole composition becomes texture. The mobile plate is a separate
-# portrait column (620 units, served below the phone breakpoint): the same
-# data, voice and caret engine, re-set at phone scale with the seven content
-# blocks stacked, left-aligned and sized so nothing falls under ~9 px when
-# rendered at 308 px. The 3D preview and the snake stay out of it: at 0.5x
-# their labels are illegible and they would push the numbers below the fold.
-
-MW, MH = 620, 662  # MH is the four-row badge baseline; extra rows shift it
-MX0 = 28
-M_CMD = 24
-M_HOST, M_META, M_LEGEND = 26, 19, 18
-M_NUM, M_LABEL = 36, 19
-M_BADGE = 1.5  # badge vignettes grow so their 11 px labels survive the shrink
-M_BADGE_GAP = 14
-M_BADGE_STEP = 46
-M_BADGES_TOP = 4
-M_BADGES_ROWS = 4  # rows the baseline layout was measured for
-
-MOBILE_COMMANDS = ["vim agent.py", "neofetch"]
-
-
-def mobile_badges(badges, start):
-    """Every badge, wrapped to the column width; each row is centred.
-
-    The vignettes are drawn at 1.5x so their 11 px labels land near 8 px at
-    the phone's real 308 px render. At that size a row only fits three to five
-    of them, so the wrap is measured from the fetched widths instead of being
-    hard-coded: shields can change a label's width without us noticing.
-    """
-    limit = MW - 2 * MX0
-    wrapped, row, width = [], [], 0.0
-    for source_row in badges:
-        for badge in source_row:
-            w = badge[2] * M_BADGE
-            add = w if not row else w + M_BADGE_GAP
-            if row and width + add > limit:
-                wrapped.append((row, width))
-                row, width, add = [], 0.0, w
-            row.append((badge, w))
-            width += add
-    if row:
-        wrapped.append((row, width))
-
-    # Avoid stranding a single small badge on the last line.
-    if len(wrapped) > 1 and len(wrapped[-1][0]) == 1:
-        previous, prev_width = wrapped[-2]
-        last, last_width = wrapped[-1]
-        while len(previous) > len(last) + 1:
-            add = previous[-1][1] + M_BADGE_GAP
-            if last_width + add > limit:
-                break
-            last.insert(0, previous.pop())
-            last_width += add
-            prev_width -= add
-        wrapped[-2:] = [(previous, prev_width), (last, last_width)]
-
-    nodes, index = [], 0
-    for r, (items, row_width) in enumerate(wrapped):
-        x = (MW - row_width) / 2
-        for (kind, payload, bw, bh, color), w in items:
-            delay = start + index * BADGE_STAGGER
-            index += 1
-            h = bh * M_BADGE
-            if kind == "img":
-                inner = f'<image href="{payload}" width="{w:.0f}" height="{h:.0f}"/>'
-            else:
-                inner = (f'<rect width="{w:.0f}" height="{h:.0f}" rx="4" fill="#{color}"/>'
-                         f'<text x="{w / 2:.0f}" y="{h * .68:.0f}" text-anchor="middle" '
-                         f'font-size="16" font-family="{MONO}" fill="#fff">{esc(payload)}</text>')
-            nodes.append(f'<g transform="translate({x:.1f},{M_BADGES_TOP + r * M_BADGE_STEP})">'
-                         f'<g class="badge" style="animation-delay:{delay:.3f}s">{inner}</g></g>')
-            x += w + M_BADGE_GAP
-    return nodes, badge_reveal_end(start, index), len(wrapped)
+def typing_session(c, start):
+    return _motion.typing_session(c, start, LOGIN)
 
 
 def mobile_session(c, start, top=224):
-    """A two-command session sized so the prompt and command share one line."""
-    prompt = f"{LOGIN}@github ~ ❯ "
-    adv = M_CMD * .6
-    prompt_w = len(prompt) * adv
-    cmd_x = MX0 + prompt_w
-    clips, session, rules = [], [], []
-    rng = random.Random(20261018)
-    t = start
-    for i, cmd in enumerate(MOBILE_COMMANDS):
-        ly = top + i * 32
-        width = len(cmd) * adv
-        p = t - TYPE_LEAD
-        track, dur, end, _ = typing_track(cmd, [adv] * len(cmd), t, i, rng)
-        rules.extend(track)
-        span = TYPE_LEAD + dur
-        clip_dur = dur + TYPE_HOLD
-        clips.append(
-            f'<clipPath id="mcc{i}" clipPathUnits="userSpaceOnUse">'
-            f'<rect class="cc" x="{cmd_x:.1f}" y="{ly - 24}" width="{width:.1f}" height="34" '
-            f'style="transform-origin:{cmd_x:.1f}px {ly - 24:.1f}px;'
-            f'animation:clip{i} {clip_dur:.3f}s linear {t:.3f}s forwards"/></clipPath>')
-        session.append(
-            f'<text class="pr" x="{MX0}" y="{ly}" xml:space="preserve" '
-            f'textLength="{prompt_w:.1f}" lengthAdjust="spacingAndGlyphs" '
-            f'style="animation-delay:{p:.3f}s">{esc(prompt)}</text>')
-        session.append(
-            f'<g clip-path="url(#mcc{i})">'
-            f'<text class="kc" x="{cmd_x:.1f}" y="{ly}" '
-            f'textLength="{width:.1f}" lengthAdjust="spacingAndGlyphs">{esc(cmd)}</text></g>')
-        life = TYPE_LEAD + dur if i == len(MOBILE_COMMANDS) - 1 else dur + TYPE_TAIL
-        session.append(
-            f'<rect class="typing-caret" x="{cmd_x + 2:.1f}" y="{ly - 19}" width="2" height="25" '
-            f'rx="1" fill="{c["fg"]}" style="animation:caret{i} {span:.3f}s linear {p:.3f}s forwards,'
-            f'caret-presence {life:.3f}s linear {p:.3f}s forwards"/>')
-        t = end + TYPE_TAIL
+    return _motion.mobile_session(c, start, LOGIN, top=top)
 
-    typing_end = t - TYPE_TAIL
-    last_y = top + (len(MOBILE_COMMANDS) - 1) * 32
-    caret_x = cmd_x + len(MOBILE_COMMANDS[-1]) * adv + 2
-    session.append(
-        f'<rect class="blink" x="{caret_x:.1f}" y="{last_y - 19}" width="2" height="25" rx="1" '
-        f'fill="{c["fg"]}" style="animation-delay:{typing_end:.3f}s"/>')
-    return clips, "".join(session), rules, typing_end + 0.16
+
+def render(theme, d, sha, today, badges):
+    return _desktop.render(theme, d, sha, today, badges, LOGIN, OUT)
 
 
 def render_mobile(theme, d, sha, today, badges):
-    c = THEMES[theme]
-    badge_svg, t, rows = mobile_badges(badges, BADGE_START)
-    shift = (rows - M_BADGES_ROWS) * M_BADGE_STEP
-    defs, session, rules, out = mobile_session(c, t + 0.10 + TYPE_LEAD, 224 + shift)
-    y_host, y_rule, y_top = 304 + shift, 320 + shift, 344 + shift
-    y_bar, y_legend = 372 + shift, 406 + shift
-    y_stat = 490 + shift
-    height = MH + shift
-
-    ranked = d["top_starred"] or [("—", {"stars": 0})]
-    top = ranked[0]
-    head = (
-        f'<text class="host" x="{MX0}" y="{y_host}" style="animation-delay:{out:.2f}s">'
-        f'{LOGIN}@github</text>'
-        f'<text class="since" x="348" y="{y_host}" style="animation-delay:{out + 0.05:.2f}s">'
-        f'since {d["since"]}</text>'
-        f'<line class="mrule" x1="{MX0}" y1="{y_rule}" x2="{MW - MX0}" y2="{y_rule}" '
-        f'stroke="{c["key"]}" stroke-opacity=".35" style="animation-delay:{out:.2f}s"/>'
-        f'<text class="since" x="{MX0}" y="{y_top}" style="animation-delay:{out + 0.08:.2f}s">'
-        f'top repo · {esc(top[0].split("/")[-1])} ★{top[1]["stars"]}</text>'
-    )
-
-    langs = d["languages"]
-    total_lang = sum(v for _, v in langs) or 1
-    bar_x, bar_y, bar_w, bar_h = MX0, y_bar, MW - 2 * MX0, 10
-    bar, cursor_x = [], bar_x
-    for i, (name, count) in enumerate(langs):
-        seg = max(3.0, count / total_lang * bar_w - 3)
-        bar.append(f'<rect x="{cursor_x:.1f}" y="{bar_y}" width="{seg:.1f}" height="{bar_h}" '
-                   f'rx="3" fill="{LANG_COLORS[i % len(LANG_COLORS)]}"/>')
-        cursor_x += seg + 3
-    defs.append(wipe("mbar", bar_x, bar_y, bar_w, bar_h, out + 0.16, 0.62))
-
-    legend, lx, ly = [], bar_x, y_legend
-    for i, (name, count) in enumerate(langs):
-        text = f"{name} {count / total_lang * 100:.0f}%"
-        col = LANG_COLORS[i % len(LANG_COLORS)]
-        item = 17 + len(text) * M_LEGEND * .6 + 26
-        if lx + item > MW - MX0 and lx > bar_x:
-            lx, ly = bar_x, ly + 24
-        delay = out + 0.30 + i * 0.07
-        legend.append(
-            f'<circle class="mdot" cx="{lx + 5:.1f}" cy="{ly - 6}" r="4.5" fill="{col}" '
-            f'style="animation-delay:{delay:.2f}s"/>'
-            f'<text class="lg" x="{lx + 15:.1f}" y="{ly}" '
-            f'style="animation-delay:{delay:.2f}s">{esc(name)} '
-            f'<tspan fill="{c["muted"]}">{count / total_lang * 100:.0f}%</tspan></text>')
-        lx += item
-
-    # Four stats keep a clean 2x2; pull requests stay in the desktop plate.
-    stats = [
-        (f'{d["contributions"]:,}', "contributions / year"),
-        (f'{d["commits"]:,}', "commits"),
-        (f'{d["repos"]}', "public repos"),
-        (f'{d["stars"]:,}', "stars"),
-    ]
-    num, lab = [], []
-    for i, (value, label) in enumerate(stats):
-        sx = MX0 + (i % 2) * 292
-        sy = y_stat + (i // 2) * 80
-        delay = out + 0.42 + i * 0.08
-        num.append(f'<text class="num" x="{sx}" y="{sy}" fill="{c["stat_colors"][i % 5]}" '
-                   f'style="animation-delay:{delay:.2f}s">{esc(value)}</text>')
-        lab.append(f'<text class="nl" x="{sx}" y="{sy + 22}" '
-                   f'style="animation-delay:{delay + 0.05:.2f}s">{esc(label)}</text>')
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {MW} {height}" width="{MW}" height="{height}" role="img" aria-labelledby="t">
-<title id="t">{LOGIN} — terminal dashboard (phone)</title>
-<style>
-text{{font-family:{MONO}}}
-.closing{{opacity:0;animation:fade .45s ease-out both}}
-.pr{{font-size:{M_CMD}px;fill:{c["muted"]};opacity:0;animation:fade .2s cubic-bezier(.22,1,.36,1) both}}
-.pr,.kc{{font-kerning:none;font-variant-ligatures:none}}
-.kc{{font-size:{M_CMD}px;fill:{c["fg"]}}}
-.cc{{transform:scaleX(0)}}
-.typing-caret{{opacity:0}}
-.blink{{opacity:0;animation:blink 1.1s steps(1,end) infinite}}
-.badge{{animation:badge-in {BADGE_FADE:.3f}s cubic-bezier(.22,1,.36,1) both}}
-.host{{font-size:{M_HOST}px;font-weight:700;fill:{c["accent"]};opacity:0;animation:rise .55s cubic-bezier(.16,1,.3,1) both}}
-.since{{font-size:{M_META}px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.mrule{{opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.mdot{{opacity:0;animation:fade .4s cubic-bezier(.22,1,.36,1) both}}
-.lg{{font-size:{M_LEGEND}px;fill:{c["fg"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-.num{{font-size:{M_NUM}px;font-weight:700;letter-spacing:-.5px;opacity:0;animation:rise .6s cubic-bezier(.16,1,.3,1) both}}
-.nl{{font-size:{M_LABEL}px;fill:{c["muted"]};opacity:0;animation:fade .5s cubic-bezier(.22,1,.36,1) both}}
-{"\n".join(rules)}
-@keyframes badge-in{{from{{opacity:0;transform:translateY(5px)}}to{{opacity:1;transform:translateY(0)}}}}
-@keyframes fade{{to{{opacity:1}}}}
-@keyframes rise{{from{{opacity:0;transform:translateY(12px)}}to{{opacity:1;transform:translateY(0)}}}}
-@keyframes reveal{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
-@keyframes caret-presence{{0%{{opacity:0}}3%{{opacity:1}}99.5%{{opacity:1}}100%{{opacity:0}}}}
-@keyframes blink{{0%{{opacity:1}}50%{{opacity:0}}}}
-@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}
-.pr,.blink,.host,.since,.lg,.num,.nl,.badge,.mdot,.mrule,.closing{{opacity:1}}
-.cc{{transform:none!important}}.typing-caret{{display:none}}}}
-</style>
-<defs>{"".join(defs)}</defs>
-{"".join(badge_svg)}
-{session}
-{head}
-<g clip-path="url(#mbar)">{"".join(bar)}</g>
-{"".join(legend)}
-{"".join(num)}
-{"".join(lab)}
-{closing_message(theme, delay + .05, MW, height - 52)}
-</svg>
-"""
+    return _mobile.render_mobile(theme, d, sha, today, badges, LOGIN, OUT)
 
 
 def main():
@@ -932,7 +161,6 @@ def main():
     n_img = sum(1 for row in badges for b in row if b[0] == "img")
     today = dt.date.fromisoformat(d["weeks"][-1][-1][0])
     sha = head_hash()
-    OUT.mkdir(exist_ok=True)
     for theme in THEMES:
         (OUT / f"terminal-{theme}.svg").write_text(
             render(theme, d, sha, today, badges), encoding="utf-8")

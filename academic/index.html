@@ -4,7 +4,54 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Academic profile of Tingfeng, an incoming M.Eng. student in Computer Technology at Hebei University of Technology." />
+    <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151c24" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="Tingfeng | Academic Profile" />
+    <meta property="og:description" content="Incoming M.Eng. student in Computer Technology at Hebei University of Technology. Interests: CV, SLAM, LLMs, Agents, and reliable AI systems." />
+    <meta property="og:url" content="https://tingfeng347.github.io/tingfeng347/academic/" />
+    <meta property="og:image" content="https://github.com/tingfeng347.png?size=400" />
+    <meta property="og:site_name" content="tingfeng347" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Tingfeng | Academic Profile" />
+    <meta name="twitter:description" content="Incoming M.Eng. student in Computer Technology at Hebei University of Technology. Interests: CV, SLAM, LLMs, Agents, and reliable AI systems." />
+    <meta name="twitter:image" content="https://github.com/tingfeng347.png?size=400" />
     <title>Tingfeng | Academic</title>
+    <link rel="canonical" href="https://tingfeng347.github.io/tingfeng347/academic/" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%231f4e79'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' text-anchor='middle' fill='%23ffffff'%3E%C2%A7%3C/text%3E%3C/svg%3E" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Tingfeng",
+        "alternateName": "tingfeng347",
+        "description": "Incoming M.Eng. student in Computer Technology at Hebei University of Technology.",
+        "url": "https://tingfeng347.github.io/tingfeng347/academic/",
+        "image": "https://github.com/tingfeng347.png?size=400",
+        "affiliation": {
+          "@type": "CollegeOrUniversity",
+          "name": "Hebei University of Technology"
+        },
+        "alumniOf": {
+          "@type": "CollegeOrUniversity",
+          "name": "Henan Agricultural University"
+        },
+        "sameAs": [
+          "https://github.com/tingfeng347",
+          "https://tingfeng347.github.io/"
+        ]
+      }
+    </script>
+    <script>
+      try {
+        const storedTheme = localStorage.getItem('academic-theme');
+        if (storedTheme === 'light' || storedTheme === 'dark') {
+          document.documentElement.dataset.theme = storedTheme;
+        }
+      } catch (_err) {
+        // Ignore storage errors in restricted contexts.
+      }
+    </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.css" integrity="sha384-1vdNCNel6Tx/NQa8IR1mGOGKsbGreCkOPfbtPPnUURJ5Tu2PRVfQ/7KLZC+Pi1p1" crossorigin="anonymous" />
     <style>
       @font-face { font-family: "Computer Modern Serif"; src: url("assets/fonts/cmu-serif-500-roman.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
@@ -12,68 +59,215 @@
       @font-face { font-family: "Computer Modern Serif"; src: url("assets/fonts/cmu-serif-700-roman.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
       @font-face { font-family: "Computer Modern Serif"; src: url("assets/fonts/cmu-serif-700-italic.woff2") format("woff2"); font-style: italic; font-weight: 700; font-display: swap; }
 
-      :root { color-scheme: light; --canvas: #f3f5f7; --sheet: #fff; --text: #17212b; --muted: #5f6b76; --line: #d5dde5; --link: #1f4e79; --cyan: #2a6f7a; --violet: #365f91; --orange: #8a652e; --rose: #6d5477; --equation: #f3f7fb; }
-      :root[data-theme="dark"] { color-scheme: dark; --canvas: #151c24; --sheet: #1d2731; --text: #e9eef3; --muted: #b3c0cc; --line: #42515f; --link: #7fb3dc; --cyan: #79c4c6; --violet: #9ebfe0; --orange: #e2bb7c; --rose: #d1afd8; --equation: #202e3b; }
+      :root,
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --canvas: #f3f5f7;
+        --sheet: #fff;
+        --text: #17212b;
+        --muted: #5f6b76;
+        --line: #d5dde5;
+        --link: #1f4e79;
+        --cyan: #2a6f7a;
+        --violet: #365f91;
+        --orange: #8a652e;
+        --rose: #6d5477;
+        --equation: #f3f7fb;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --canvas: #151c24;
+        --sheet: #1d2731;
+        --text: #e9eef3;
+        --muted: #b3c0cc;
+        --line: #42515f;
+        --link: #7fb3dc;
+        --cyan: #79c4c6;
+        --violet: #9ebfe0;
+        --orange: #e2bb7c;
+        --rose: #d1afd8;
+        --equation: #202e3b;
+      }
       @media (prefers-color-scheme: dark) {
-        :root:not([data-theme]) { color-scheme: dark; --canvas: #151c24; --sheet: #1d2731; --text: #e9eef3; --muted: #b3c0cc; --line: #42515f; --link: #7fb3dc; --cyan: #79c4c6; --violet: #9ebfe0; --orange: #e2bb7c; --rose: #d1afd8; --equation: #202e3b; }
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --canvas: #151c24;
+          --sheet: #1d2731;
+          --text: #e9eef3;
+          --muted: #b3c0cc;
+          --line: #42515f;
+          --link: #7fb3dc;
+          --cyan: #79c4c6;
+          --violet: #9ebfe0;
+          --orange: #e2bb7c;
+          --rose: #d1afd8;
+          --equation: #202e3b;
+        }
       }
       * { box-sizing: border-box; }
       html { scroll-behavior: smooth; }
       body { margin: 0; color: var(--text); background: var(--canvas); font-family: "Computer Modern Serif", "Times New Roman", Times, serif; font-size: 18px; line-height: 1.55; transition: background .2s ease, color .2s ease; }
-      a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
+      a { color: var(--link); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+      .skip-link { position: absolute; left: -9999px; top: 8px; z-index: 100; padding: 8px 14px; background: var(--sheet); color: var(--link); border: 1px solid var(--link); font-family: Arial, sans-serif; font-size: 14px; }
+      .skip-link:focus { left: 12px; }
       .wrapper { max-width: 900px; margin: 0 auto; padding: 0 30px; }
-      .site-header { min-height: 48px; border-bottom: 1px solid var(--line); }
-      .site-header::after { content: ""; display: table; clear: both; }
-      .site-title { float: left; color: var(--text); font-family: Arial, sans-serif; font-size: 26px; font-weight: 400; line-height: 56px; letter-spacing: -1px; text-decoration: none; }
-      .site-title:hover { text-decoration: none; }
-      .site-nav { float: right; font-family: Arial, sans-serif; font-size: 15px; line-height: 48px; }
-      .site-nav a { margin-left: 20px; color: var(--text); } .site-nav a:hover { text-decoration: none; }.site-nav a:nth-child(1):hover { color: var(--cyan); }.site-nav a:nth-child(2):hover { color: var(--violet); }.site-nav a:nth-child(3):hover { color: var(--orange); }.site-nav a:nth-child(4):hover { color: var(--rose); }
-      .theme-toggle { margin-left: 20px; padding: 3px 7px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; }.theme-toggle:hover { color: var(--violet); border-color: var(--violet); }
-      .page-content { padding: 42px 0 50px; }.page-content .wrapper { background: var(--sheet); transition: background .2s ease; }
-      .post { padding: 46px 58px 10px; }.post-title { margin: 0 0 8px; text-align: center; font-size: 42px; font-weight: 400; line-height: 1.1; letter-spacing: -1px; }
-      .paper-meta { margin: 0 0 34px; color: var(--muted); text-align: center; font-size: 16px; line-height: 1.55; }.paper-meta span { display: block; }.paper-meta .author { color: var(--link); font-weight: 700; }
+      .site-header { min-height: 52px; border-bottom: 1px solid var(--line); }
+      .header-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
+      .site-title { color: var(--text); font-family: Arial, sans-serif; font-size: 20px; font-weight: 400; line-height: 1.2; letter-spacing: -0.5px; text-decoration: none; }
+      .site-title:hover { text-decoration: none; color: var(--link); }
+      .site-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 16px; font-family: Arial, sans-serif; font-size: 15px; line-height: 1.2; }
+      .site-nav a { color: var(--text); }
+      .site-nav a:hover { text-decoration: none; }
+      .site-nav a:nth-child(1):hover { color: var(--cyan); }
+      .site-nav a:nth-child(2):hover { color: var(--violet); }
+      .site-nav a:nth-child(3):hover { color: var(--orange); }
+      .site-nav a:nth-child(4):hover { color: var(--rose); }
+      .nav-controls { display: inline-flex; align-items: center; gap: 8px; }
+      .theme-toggle { padding: 4px 9px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--muted); cursor: pointer; font-family: Arial, sans-serif; font-size: 12px; line-height: 1.2; transition: color .15s ease, border-color .15s ease; }
+      .theme-toggle:hover { color: var(--violet); border-color: var(--violet); }
+      .page-content { padding: 42px 0 50px; }
+      .page-content .wrapper { background: var(--sheet); transition: background .2s ease; }
+      .post { padding: 46px 58px 10px; }
+      .post-title { margin: 0 0 8px; text-align: center; font-size: 42px; font-weight: 400; line-height: 1.1; letter-spacing: -1px; }
+      .paper-meta { margin: 0 0 34px; color: var(--muted); text-align: center; font-size: 16px; line-height: 1.55; }
+      .paper-meta span { display: block; }
+      .paper-meta .author { color: var(--link); font-weight: 700; }
       .profile { float: right; width: 200px; max-width: 27%; margin: -15px 0 20px 30px; border-radius: 100%; }
       .post-content p { margin: 0 0 17px; }
       .intro { max-width: 760px; }
       .links { font-family: Arial, sans-serif; font-size: 15px; }
-      .links a { margin-right: 11px; }.links a:nth-child(1) { color: var(--rose); }.links a:nth-child(2) { color: var(--orange); }.links a:nth-child(3) { color: var(--violet); }.links a:nth-child(4) { color: var(--cyan); }
-      hr { margin: 33px 0; border: 0; border-top: 1px solid var(--line); } hr + hr { margin-top: -27px; }
-      .post-content { counter-reset: section; } h2 { margin: 35px 0 16px; font-family: "Computer Modern Serif", "Times New Roman", serif; font-size: 25px; font-weight: 700; line-height: 1.25; counter-increment: section; counter-reset: subsection; }.latex-command { margin-right: 7px; color: var(--link); font-family: "Computer Modern Serif", serif; font-style: italic; font-weight: 400; }.latex-command::after { content: " "; }.latex-command::before { content: counter(section) "."; }
-      #current .latex-command { color: var(--cyan); } #recent .latex-command { color: var(--orange); } #research .latex-command { color: var(--violet); } #projects .latex-command { color: var(--rose); } #environment .latex-command { color: var(--cyan); } #education .latex-command { color: var(--orange); }
-      h3 { margin: 25px 0 5px; font-size: 20px; font-weight: 700; counter-increment: subsection; }.sub-command { margin-right: 6px; color: var(--violet); font-style: italic; font-weight: 400; }.sub-command::before { content: counter(section) "." counter(subsection) "."; }
-      .recent { line-height: 1.7; } .recent strong { font-weight: 700; }
-      .research-list, .project-list { padding-left: 0; list-style: none; }
+      .links a { margin-right: 11px; }
+      .links a:nth-child(1) { color: var(--rose); }
+      .links a:nth-child(2) { color: var(--orange); }
+      .links a:nth-child(3) { color: var(--violet); }
+      .links a:nth-child(4) { color: var(--cyan); }
+      hr { margin: 33px 0; border: 0; border-top: 1px solid var(--line); }
+      hr + hr { margin-top: -27px; }
+      .post-content { counter-reset: section; }
+      h2 { margin: 35px 0 16px; font-family: "Computer Modern Serif", "Times New Roman", serif; font-size: 25px; font-weight: 700; line-height: 1.25; counter-increment: section; counter-reset: subsection; }
+      .latex-command { margin-right: 7px; color: var(--link); font-family: "Computer Modern Serif", serif; font-style: italic; font-weight: 400; }
+      .latex-command::after { content: " "; }
+      .latex-command::before { content: counter(section) "."; }
+      #current .latex-command { color: var(--cyan); }
+      #recent .latex-command { color: var(--orange); }
+      #research .latex-command { color: var(--violet); }
+      #projects .latex-command { color: var(--rose); }
+      #environment .latex-command { color: var(--cyan); }
+      #education .latex-command { color: var(--orange); }
+      h3 { margin: 25px 0 5px; font-size: 20px; font-weight: 700; counter-increment: subsection; }
+      .sub-command { margin-right: 6px; color: var(--violet); font-style: italic; font-weight: 400; }
+      .sub-command::before { content: counter(section) "." counter(subsection) "."; }
+      .recent { line-height: 1.7; }
+      .recent strong { font-weight: 700; }
+      .research-list, .project-list, .note-list { padding-left: 0; list-style: none; }
       .research-list li { margin: 0 0 8px; }
-      .research-list em { color: var(--muted); }.math-token { display: inline-block; min-width: 32px; margin-right: 5px; color: var(--violet); font-family: "Computer Modern Serif", serif; font-size: 20px; text-align: center; }
+      .research-list em { color: var(--muted); }
+      .math-token { display: inline-block; min-width: 32px; margin-right: 5px; color: var(--violet); font-family: "Computer Modern Serif", serif; font-size: 20px; text-align: center; }
       .project-list li { margin: 0 0 14px; }
-      .project-list strong { font-weight: 700; }.project-list li:nth-child(1) a { color: var(--cyan); }.project-list li:nth-child(2) a { color: var(--violet); }.project-list li:nth-child(3) a { color: var(--rose); }.project-list li:nth-child(4) a { color: var(--orange); }
+      .project-list strong { font-weight: 700; }
+      .project-list li:nth-child(1) a { color: var(--cyan); }
+      .project-list li:nth-child(2) a { color: var(--violet); }
+      .project-list li:nth-child(3) a { color: var(--rose); }
+      .project-list li:nth-child(4) a { color: var(--orange); }
       .project-list span { color: var(--muted); }
       .education { width: 100%; margin: 10px 0 20px; border-collapse: collapse; }
       .education td { padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
       .education td:first-child { width: 145px; color: var(--muted); font-family: Arial, sans-serif; font-size: 15px; }
       .education td:last-child { color: var(--muted); font-size: 16px; }
       .toggle { padding: 0; border: 0; background: transparent; color: var(--link); cursor: pointer; font: inherit; }
-      .toggle:hover { text-decoration: underline; } .hidden { display: none; }
+      .toggle:hover { text-decoration: underline; }
+      .hidden { display: none; }
+      .notes-panel { margin-top: 14px; padding: 14px 18px; border-left: 3px solid var(--line); background: var(--equation); }
+      .notes-panel p { margin: 0 0 12px; font-size: 16px; color: var(--muted); }
+      .note-list { margin: 0; }
+      .note-list li { margin: 0 0 12px; font-size: 16px; line-height: 1.5; }
+      .note-list li:last-child { margin-bottom: 0; }
+      .note-tag { display: inline-block; margin-right: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 2px; color: var(--muted); font-family: Arial, sans-serif; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+      .note-desc { color: var(--muted); }
       .equation { margin: 20px 0 24px !important; padding: 11px 15px; border-left: 3px solid var(--link); background: var(--equation); color: var(--violet); font-size: 20px; font-style: italic; letter-spacing: .02em; }
-      .abstract { margin: 25px 0 24px !important; padding: 0 20px; font-size: 17px; line-height: 1.6; }.abstract strong { margin-right: 6px; font-style: italic; }.keywords { margin: 0 0 28px !important; color: var(--muted); font-size: 16px; }.keywords strong { color: var(--text); }
+      .abstract { margin: 25px 0 24px !important; padding: 0 20px; font-size: 17px; line-height: 1.6; }
+      .abstract strong { margin-right: 6px; font-style: italic; }
+      .keywords { margin: 0 0 28px !important; color: var(--muted); font-size: 16px; }
+      .keywords strong { color: var(--text); }
       .footer { padding: 25px 58px; border-top: 1px solid var(--line); color: var(--muted); font-family: Arial, sans-serif; font-size: 14px; }
-      @media (max-width: 600px) {
-        body { font-size: 17px; } .wrapper { padding: 0 20px; } .site-title { font-size: 21px; } .site-nav a { margin-left: 12px; } .site-nav a:nth-child(2), .site-nav a:nth-child(3) { display: none; }.theme-toggle { margin-left: 12px; }
-        .post { padding: 34px 0 5px; }.footer { padding: 25px 0; }.profile { float: none; display: block; width: 170px; max-width: 65%; margin: 5px auto 25px; } .post-title { font-size: 32px; } .education td:first-child { width: 95px; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        body, .page-content .wrapper, .theme-toggle { transition: none; }
       }
-      @media (min-width: 601px) { .page-content .wrapper { box-shadow: 0 2px 16px #00000010; } }
+      @media (max-width: 600px) {
+        body { font-size: 17px; }
+        .wrapper { padding: 0 20px; }
+        .header-bar { padding: 8px 0; }
+        .site-title { font-size: 18px; }
+        .site-nav { gap: 10px; font-size: 14px; }
+        .site-nav a:nth-child(2), .site-nav a:nth-child(3) { display: none; }
+        .post { padding: 34px 0 5px; }
+        .footer { padding: 25px 0; }
+        .profile { float: none; display: block; width: 170px; max-width: 65%; margin: 5px auto 25px; }
+        .post-title { font-size: 32px; }
+        .education td:first-child { width: 95px; }
+      }
+      @media (min-width: 601px) {
+        .page-content .wrapper { box-shadow: 0 2px 16px #00000010; }
+      }
+      @media print {
+        @page { margin: 15mm 18mm; }
+        :root, :root[data-theme="dark"], :root[data-theme="light"] {
+          color-scheme: light;
+          --canvas: #fff;
+          --sheet: #fff;
+          --text: #000;
+          --muted: #444;
+          --line: #ccc;
+          --link: #1f4e79;
+          --cyan: #1f4e79;
+          --violet: #1f4e79;
+          --orange: #1f4e79;
+          --rose: #1f4e79;
+          --equation: #f6f8fa;
+        }
+        body { background: #fff; color: #000; font-size: 11pt; line-height: 1.4; }
+        .site-header, .skip-link, .theme-toggle, .print-btn, .toggle, .no-print { display: none !important; }
+        .wrapper { max-width: none; padding: 0; }
+        .page-content { padding: 0; }
+        .page-content .wrapper { box-shadow: none; background: #fff; }
+        .post { padding: 0; }
+        .post-title { font-size: 24pt; }
+        .paper-meta { margin-bottom: 18px; font-size: 10.5pt; }
+        .profile { width: 110px; max-width: 22%; margin: 0 0 12px 20px; }
+        h2, h3 { break-after: avoid; page-break-after: avoid; }
+        h2 { margin-top: 18px; font-size: 14pt; }
+        h3 { margin-top: 12px; font-size: 11.5pt; }
+        li, tr, .equation, .notes-panel { break-inside: avoid; page-break-inside: avoid; }
+        .notes-panel { background: #f6f8fa; }
+        hr { margin: 16px 0; }
+        hr + hr { margin-top: -12px; }
+        .footer { padding: 14px 0 0; font-size: 9pt; }
+        a { color: #000; text-decoration: none; }
+      }
     </style>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <header class="site-header">
-      <div class="wrapper">
+      <div class="wrapper header-bar">
+        <a class="site-title" href="#top">tingfeng347</a>
         <nav class="site-nav" aria-label="Primary navigation">
-          <a href="#research">Research</a><a href="#projects">Projects</a><a href="https://tingfeng347.github.io/" target="_blank" rel="noopener">Blog</a><a href="https://github.com/tingfeng347" target="_blank" rel="noopener">Github</a>
+          <a href="#research">Research</a>
+          <a href="#projects">Projects</a>
+          <a href="https://tingfeng347.github.io/" target="_blank" rel="noopener">Blog</a>
+          <a href="https://github.com/tingfeng347" target="_blank" rel="noopener">Github</a>
+          <span class="nav-controls">
+            <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme" aria-pressed="false">Dark</button>
+            <button id="print-cv" class="theme-toggle print-btn" type="button" aria-label="Print or save academic CV as PDF">Print CV</button>
+          </span>
         </nav>
       </div>
     </header>
-    <main class="page-content" id="top">
-      <div class="wrapper">
+    <main class="page-content" id="main-content">
+      <div class="wrapper" id="top">
         <article class="post">
           <header><h1 class="post-title">tingfeng347</h1><p class="paper-meta"><span>Incoming M.Eng. Student in Computer Technology</span><span>Hebei University of Technology</span></p></header>
           <div class="post-content">
@@ -110,8 +304,27 @@
             <h2 id="environment"><span class="latex-command">\(\S\)</span> Development Environment</h2>
             <p>I work primarily with Arch Linux and Niri. My daily tools include Python, Bash, FastAPI, Vue, VS Code, and Codex CLI. I enjoy using the command line and reusable toolchains to keep the development process simple, inspectable, and efficient.</p>
 
-            <button class="toggle" type="button" aria-expanded="false" aria-controls="previous-notes">Show/Hide Previous Notes</button>
-            <div id="previous-notes" class="hidden"><p><br /><strong>Previous Notes</strong><br />This area is reserved for early reading notes, coursework reflections, and concise summaries of completed experiments.</p></div>
+            <button class="toggle" type="button" aria-expanded="false" aria-controls="previous-notes">Show/Hide Study Tracks &amp; Reading Notes</button>
+            <div id="previous-notes" class="notes-panel hidden" aria-label="Study tracks and reading notes">
+              <p><strong>Study Tracks &amp; Reading Log</strong> — Structured as ongoing coursework notes and engineering summaries. Individual paper logs will be linked here as experiments are completed.</p>
+              <ul class="note-list">
+                <li>
+                  <span class="note-tag">CV &amp; SLAM</span>
+                  <strong>Visual perception &amp; localization fundamentals</strong>
+                  <span class="note-desc"> — Camera geometry, feature matching, pose estimation, and mapping pipelines as preparation for graduate research.</span>
+                </li>
+                <li>
+                  <span class="note-tag">Agents</span>
+                  <strong>LLM agent harnesses &amp; multi-agent context engineering</strong>
+                  <span class="note-desc"> — Tool-use interfaces, retrieval grounding, state management, and evaluation practices drawn from building Windcode, zst_agent, and writing_agent.</span>
+                </li>
+                <li>
+                  <span class="note-tag">Systems</span>
+                  <strong>Dependable local AI workflows</strong>
+                  <span class="note-desc"> — Reproducible CLI environments, local model serving, latency/performance profiling, and inspectable automation on Linux.</span>
+                </li>
+              </ul>
+            </div>
 
             <h2 id="education"><span class="latex-command">\(\S\)</span> Education</h2>
             <table class="education"><tbody>
@@ -128,19 +341,88 @@
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
     <script>
       window.addEventListener('load', () => {
-        renderMathInElement(document.body, {
-          delimiters: [
-            { left: '\\[', right: '\\]', display: true },
-            { left: '\\(', right: '\\)', display: false },
-          ],
-          throwOnError: false,
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '\\[', right: '\\]', display: true },
+              { left: '\\(', right: '\\)', display: false },
+            ],
+            throwOnError: false,
+          });
+        }
+      });
+
+      const STORAGE_KEY = 'academic-theme';
+      const themeToggle = document.querySelector('#theme-toggle');
+      const printButton = document.querySelector('#print-cv');
+      const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function getStoredTheme() {
+        try {
+          const value = localStorage.getItem(STORAGE_KEY);
+          return value === 'light' || value === 'dark' ? value : null;
+        } catch (_err) {
+          return null;
+        }
+      }
+
+      function getEffectiveTheme() {
+        const current = document.documentElement.dataset.theme;
+        if (current === 'light' || current === 'dark') {
+          return current;
+        }
+        return colorSchemeQuery.matches ? 'dark' : 'light';
+      }
+
+      function syncThemeButton() {
+        const isDark = getEffectiveTheme() === 'dark';
+        themeToggle.textContent = isDark ? 'Light' : 'Dark';
+        themeToggle.setAttribute('aria-pressed', String(isDark));
+        themeToggle.setAttribute(
+          'aria-label',
+          isDark ? 'Switch to light theme' : 'Switch to dark theme'
+        );
+      }
+
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try {
+            localStorage.setItem(STORAGE_KEY, theme);
+          } catch (_err) {
+            // Ignore storage errors in restricted contexts.
+          }
+        }
+        syncThemeButton();
+      }
+
+      if (themeToggle) {
+        syncThemeButton();
+        themeToggle.addEventListener('click', () => {
+          applyTheme(getEffectiveTheme() === 'dark' ? 'light' : 'dark', true);
         });
-      });
-      document.querySelector('.toggle').addEventListener('click', event => {
-        const panel = document.querySelector('#previous-notes');
-        panel.classList.toggle('hidden');
-        event.currentTarget.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
-      });
+        colorSchemeQuery.addEventListener('change', () => {
+          if (!getStoredTheme()) {
+            syncThemeButton();
+          }
+        });
+      }
+
+      if (printButton) {
+        printButton.addEventListener('click', () => {
+          window.print();
+        });
+      }
+
+      const notesToggle = document.querySelector('.toggle');
+      if (notesToggle) {
+        notesToggle.addEventListener('click', event => {
+          const panel = document.querySelector('#previous-notes');
+          if (!panel) return;
+          panel.classList.toggle('hidden');
+          event.currentTarget.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
+        });
+      }
     </script>
   </body>
 </html>

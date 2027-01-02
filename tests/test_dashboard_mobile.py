@@ -38,7 +38,7 @@ class PhonePlateTests(unittest.TestCase):
                 width, height = root.get("viewBox").split()[2:]
                 self.assertEqual((width, root.get("width")), ("620", "620"))
                 self.assertEqual((height, root.get("height")), (height, height))
-                self.assertGreaterEqual(float(height), 900)
+                self.assertGreaterEqual(float(height), dashboard.MH)
                 # The 3D preview and the snake stay on the wide plate: below
                 # half scale they are texture and they bury the numbers.
                 self.assertFalse(root.findall(".//s:g[@class='contrib-preview']", NS))
@@ -76,11 +76,17 @@ class PhonePlateTests(unittest.TestCase):
             # 620 units render at ~308 px, so 17 SVG px is ~8.4 CSS px: the
             # floor for the footer and legend, everything else stays above it.
             self.assertGreaterEqual(min(sizes), 17.0)
-            self.assertIn("font-size:44px", css)
+            self.assertIn("font-size:24px", css)
 
     def test_text_stays_inside_the_column(self):
         root = ET.fromstring(
             dashboard.render_mobile("light", data(), "test", TODAY, badges()))
+        # The footer text uses its own viewBox, scaled to the column width.
+        closing = root.find("s:svg[@class='closing']", NS)
+        self.assertEqual(float(closing.get("width")), dashboard.MW)
+        self.assertLessEqual(float(closing.get("y")) + float(closing.get("height")),
+                             float(root.get("height")))
+        root.remove(closing)
         for node in root.findall(".//s:text", NS):
             x = float(node.get("x", 0))
             self.assertGreaterEqual(x, 0)
@@ -88,12 +94,13 @@ class PhonePlateTests(unittest.TestCase):
             if length and node.get("text-anchor") != "end":
                 self.assertLessEqual(x + float(length), dashboard.MW - dashboard.MX0 + 1)
 
-    def test_commands_and_intro_keep_their_copy(self):
+    def test_commands_follow_the_badges_without_a_second_intro(self):
         root = ET.fromstring(
             dashboard.render_mobile("dark", data(), "test", TODAY, badges()))
         text = "".join(root.itertext())
-        for word in ("Hi There", "I'm tingfeng347", "Building Coding Agents",
-                     "Knowledge Graphs", "vim agent.py", "neofetch",
+        self.assertNotIn("Building coding agents", text)
+        self.assertLessEqual(dashboard.M_BADGES_TOP, 4)
+        for word in ("vim agent.py", "neofetch",
                      "zst_agent", "contributions / year"):
             self.assertIn(word, text)
         # The prompt and command share one line on the phone plate.
@@ -108,10 +115,10 @@ class PhonePlateTests(unittest.TestCase):
         block = css.split("@media (prefers-reduced-motion:reduce)", 1)[1]
         # Every class that starts at opacity 0 must be restored, including the
         # rule and legend dots, which the wide plate forgets.
-        for cls in (".pr", ".host", ".since", ".lg", ".num", ".nl", ".cap", ".ft",
-                    ".i1", ".i2", ".i3", ".badge", ".mdot", ".mrule", ".blink"):
+        for cls in (".pr", ".host", ".since", ".lg", ".num", ".nl",
+                    ".badge", ".mdot", ".mrule", ".blink"):
             self.assertIn(cls, block)
-        self.assertIn(".cc,.mclip{transform:none!important}", block)
+        self.assertIn(".cc{transform:none!important}", block)
 
     def test_theme_variants_share_structure(self):
         light = ET.fromstring(
@@ -130,6 +137,8 @@ class PhonePlateTests(unittest.TestCase):
 class PhoneAssetWiringTests(unittest.TestCase):
     def test_readme_serves_the_phone_plate_below_the_breakpoint(self):
         readme = (dashboard.OUT.parent / "README.md").read_text(encoding="utf-8")
+        readme = next(block for block in readme.split("<picture>") if "terminal-dark.svg" in block)
+        readme = readme.split("</picture>")[0]
         self.assertIn('media="(prefers-color-scheme: dark) and (max-width: 640px)"', readme)
         self.assertIn('media="(prefers-color-scheme: light) and (max-width: 640px)"', readme)
         self.assertLess(readme.index("terminal-dark-mobile.svg"),
@@ -140,7 +149,7 @@ class PhoneAssetWiringTests(unittest.TestCase):
             root = ET.fromstring(path.read_text(encoding="utf-8"))
             _, _, width, height = root.get("viewBox").split()
             self.assertEqual(width, "620")
-            self.assertGreaterEqual(float(height), 900)
+            self.assertGreaterEqual(float(height), dashboard.MH)
 
 
 if __name__ == "__main__":

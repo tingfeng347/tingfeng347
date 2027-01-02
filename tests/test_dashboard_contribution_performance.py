@@ -9,6 +9,10 @@ from test_dashboard_motion import dashboard
 
 
 class ContributionPaintTests(unittest.TestCase):
+    def test_gitblock_is_excluded_from_terminal_rotation(self):
+        for choices in dashboard.CONTRIBUTION_THEMES.values():
+            self.assertNotIn("profile-gitblock.svg", choices)
+
     def test_rainbow_faces_share_identical_color_tracks(self):
         ns = {"s": dashboard.SVG_NS}
         source = ET.parse(dashboard.OUT.parent / "profile-3d-contrib" /
